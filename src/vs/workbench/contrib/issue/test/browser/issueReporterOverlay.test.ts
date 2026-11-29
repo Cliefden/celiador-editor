@@ -48,7 +48,7 @@ import { RecordingState } from '../../browser/recordingService.js';
 import { IScreenshotToolService } from '../../../screenshotTool/browser/screenshotTool.js';
 import { createTestScreenshotToolService, TestScreenshotToolService } from '../../../screenshotTool/test/browser/screenshotToolTestUtils.js';
 import { IIssueReporterFileAttachment, IssueReporterAttachment, IssueReporterData, IssueReporterLayout, IssueSource, IssueType } from '../../common/issue.js';
-import { internalIssueReporterUrl, resolveIssueReporterTarget } from '../../common/issueReporterTarget.js';
+import { internalIssueReporterUrl, isPublicVSCodeIssueUrl, resolveIssueReporterTarget } from '../../common/issueReporterTarget.js'; // Celiador
 import { issueReporterGifFixture, issueReporterImageFixture } from '../common/issueReporterMediaFixtures.js';
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 import { IDialogService } from '../../../../../platform/dialogs/common/dialogs.js';
@@ -66,6 +66,13 @@ class TestContextViewService implements IContextViewService {
 	getContextViewElement(): HTMLElement { return this.element; }
 	layout(): void { }
 }
+
+/**
+ * Celiador: the repository picker (`issueReporter.additionalRepositories`) is only
+ * offered when the product files issues on microsoft/vscode; Celiador's product.json
+ * files them on its own repository, so tests of the picker run only on such a product.
+ */
+const repositoryPickerTest = isPublicVSCodeIssueUrl(product.reportIssueUrl) ? test : test.skip;
 
 suite('IssueReporterOverlay', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -835,7 +842,7 @@ suite('IssueReporterOverlay', () => {
 			}, { completed: 2, rerendered: 2, afterRemoval: 1, restored: 1, cards: ['B.zip', 'screenshot-1.png'], badges: [false, true], label: 'Uploaded' });
 		});
 
-		test('clears uploaded badges on destination changes and ignores late upload feedback', async () => {
+		repositoryPickerTest('clears uploaded badges on destination changes and ignores late upload feedback', async () => { // Celiador
 			const { overlay, files, data, selectRepository } = createReporter({ additionalRepositories: ['owner/other'] });
 			const ready = attachedFile('file');
 			overlay.restoreAttachments([ready]);
@@ -1071,12 +1078,12 @@ suite('IssueReporterOverlay', () => {
 		});
 	}
 
-	test('Agents Window is an issue source, not an implicit private destination', () => {
+	repositoryPickerTest('Agents Window is an issue source, not an implicit private destination', () => { // Celiador
 		const { container, data } = createReporter({ isSessionsWindow: true, issueSource: undefined, additionalRepositories: ['owner/second'] });
 		assert.deepStrictEqual({ source: data.issueSource, destination: data.issueRepository, menu: !!container.querySelector('.issue-reporter-repository-picker') }, { source: IssueSource.AgentsWindow, destination: undefined, menu: true });
 	});
 
-	test('retains ordered repository choices and submitted destination through model updates', async () => {
+	repositoryPickerTest('retains ordered repository choices and submitted destination through model updates', async () => { // Celiador
 		const { overlay, container, data, preview, selectRepository, getMenu } = createReporter({ additionalRepositories: ['MICROSOFT/VSCODE', 'owner/second', 'team/third', 'TEAM/THIRD'] });
 		const repository = getRepository(data);
 		container.querySelector<HTMLElement>('.issue-reporter-repository-picker')!.click();
@@ -1090,7 +1097,7 @@ suite('IssueReporterOverlay', () => {
 		assert.deepStrictEqual({ choices, destination: data.issueRepository, body: body?.includes('team/third') }, { choices: [repository, 'owner/second', 'team/third'], destination: 'team/third', body: true });
 	});
 
-	test('source changes retain the product destination and repository changes invalidate previews', async () => {
+	repositoryPickerTest('source changes retain the product destination and repository changes invalidate previews', async () => { // Celiador
 		const { overlay, container, data, preview, selectRepository, setText } = createReporter({ additionalRepositories: ['owner/second', 'team/third'] });
 		setText('User-edited report');
 		await selectRepository('owner/second');
