@@ -8042,7 +8042,7 @@ suite('AgentHostChatContribution', () => {
 			const listController = createSessionListController(disposables, instantiationService, agentHostService);
 			await listController.refresh(CancellationToken.None);
 
-			assert.deepStrictEqual(listController.items.map(item => item.label).sort(), ['Legacy worktree session', 'Worktree session']);
+			assert.deepStrictEqual(listController.items.map(item => item.label).sort(), ['Legacy worktree session', 'Worktree session']); // Celiador
 		});
 
 		test('a migrated legacy worktree session stays listed after adoption clears the adoptable marker', async () => {

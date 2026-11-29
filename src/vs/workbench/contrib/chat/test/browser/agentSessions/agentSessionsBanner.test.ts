@@ -762,7 +762,7 @@ suite('AgentsBanner sign-in card', () => {
 		const exposed = observableValue('exposed', options.exposed ?? true);
 		const menus: IContextMenuDelegate[] = [];
 		const banner = createAgentsBanner(
-			{ cssClass: 'agents-banner', label: 'Try out the new Agents window', signInCard: { element: card.element, style: card.style, hidden: card.hidden, isExposed: exposed, hide: () => card.hide() } },
+			{ cssClass: 'agents-banner', label: 'Try out the new Agents window', signInCard: { element: card.element, style: card.style, hidden: card.hidden, isExposed: exposed, hide: () => card.hide() } }, // Celiador
 			new class extends mock<ICommandService>() { }(),
 			telemetryService,
 			configurationService,

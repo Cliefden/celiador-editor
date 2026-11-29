@@ -439,7 +439,7 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 			constructor() {
 				super(
 					ChatConfiguration.TitleBarSignInEnabled,
-					localize('toggle.chatSignIn', 'Sign In'),
+					localize('toggle.chatSignIn', 'Sign In'), // Celiador
 					localize('toggle.chatSignInDescription', "Toggle visibility of the Sign In button in title bar"),
 					3,
 					ContextKeyExpr.and(

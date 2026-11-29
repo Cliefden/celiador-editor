@@ -1842,7 +1842,7 @@ function registerNewSessionInPlaceAction(type: string, displayName: string): IDi
 			});
 		}
 
-		// Expected args: [chatSessionPosition: 'sidebar' | 'editor', chatSendOptions?: NewChatSessionSendOptions]
+		// Expected args: [chatSessionPosition: 'sidebar' | 'editor', chatSendOptions?: NewChatSessionSendOptions] (Celiador)
 		async run(accessor: ServicesAccessor, ...args: unknown[]): Promise<void> {
 			if (args.length === 0) {
 				throw new BugIndicatingError('Expected chat session position argument');
@@ -1863,7 +1863,7 @@ function registerNewSessionInPlaceAction(type: string, displayName: string): IDi
 			// than whatever becomes active during the async open.
 			const activeEditor = accessor.get(IEditorGroupsService).activeGroup.activeEditor;
 			const replaceEditorForResource = activeEditor instanceof ChatEditorInput ? activeEditor.sessionResource : undefined;
-			await openChatSession(accessor, { type: type, displayName: localize('chat', "Chat"), position: chatSessionPosition, replaceEditorForResource }, sendOptions);
+			await openChatSession(accessor, { type: type, displayName: localize('chat', "Chat"), position: chatSessionPosition, replaceEditorForResource }, sendOptions); // Celiador
 		}
 	});
 }

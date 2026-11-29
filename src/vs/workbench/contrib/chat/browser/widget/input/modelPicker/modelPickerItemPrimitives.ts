@@ -15,7 +15,7 @@ import { localize } from '../../../../../../../nls.js';
 import { ActionListItemKind, IActionListItem } from '../../../../../../../platform/actionWidget/browser/actionList.js';
 import { IActionWidgetDropdownAction } from '../../../../../../../platform/actionWidget/browser/actionWidgetDropdown.js';
 import { withSeverityPrefix } from '../../../../../../../platform/notification/common/notification.js';
-import product from '../../../../../../../platform/product/common/product.js';
+import product from '../../../../../../../platform/product/common/product.js'; // Celiador
 import { StateType } from '../../../../../../../platform/update/common/update.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../../../services/chat/common/chatEntitlementService.js';
 import { getOrganizationSupportActionLabel } from '../../../../../../services/policies/common/organizationSupport.js';
@@ -47,10 +47,10 @@ function getUpdateHoverContent(updateState: StateType): MarkdownString {
 			break;
 		case StateType.Downloaded:
 		case StateType.Ready:
-			hoverContent.appendMarkdown(localize('chat.modelPicker.restartUpdateHover', "This model requires a newer version of {0}. [Restart to Update](command:update.restartToUpdate) to access it.", product.nameShort));
+			hoverContent.appendMarkdown(localize('chat.modelPicker.restartUpdateHover', "This model requires a newer version of {0}. [Restart to Update](command:update.restartToUpdate) to access it.", product.nameShort)); // Celiador
 			break;
 		default:
-			hoverContent.appendMarkdown(localize('chat.modelPicker.checkUpdateHover', "This model requires a newer version of {0}. [Update {0}](command:update.checkForUpdate) to access it.", product.nameShort));
+			hoverContent.appendMarkdown(localize('chat.modelPicker.checkUpdateHover', "This model requires a newer version of {0}. [Update {0}](command:update.checkForUpdate) to access it.", product.nameShort)); // Celiador
 			break;
 	}
 	return hoverContent;
@@ -217,7 +217,7 @@ export function createUnavailableModelItem(
 	if (reason === 'upgrade') {
 		description = new MarkdownString(localize('chat.modelPicker.upgradeLink', "[Upgrade](command:workbench.action.chat.upgradePlan \" \")"), { isTrusted: true });
 	} else if (reason === 'update') {
-		description = localize('chat.modelPicker.updateDescription', "Update {0}", product.nameShort);
+		description = localize('chat.modelPicker.updateDescription', "Update {0}", product.nameShort); // Celiador
 	} else {
 		const label = getOrganizationSupportActionLabel();
 		description = organizationSupport

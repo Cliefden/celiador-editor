@@ -10,7 +10,7 @@ import type { AgentSignal } from '../../common/agent.js';
 import { ActionType } from '../../common/state/sessionActions.js';
 import { createErrorResponsePart, ResponsePartKind, ToolResultContentType, type ToolResultContent, type ToolResultFileEditContent, type ToolResultTerminalContent } from '../../common/state/sessionState.js';
 import { extractForwardedErrorInfo } from '../shared/proxyChatError.js';
-import { describeDaemonRefusal } from './claudeDaemonRefusal.js';
+import { describeDaemonRefusal } from './claudeDaemonRefusal.js'; // Celiador
 import { buildTopLevelSubagentReadyAction, emitInnerAssistantSignals, mapSubagentSystemMessage, SUBAGENT_SPAWNING_TOOL_NAMES, tagWithParent } from './claudeSubagentSignals.js';
 import type { SubagentRegistry } from './claudeSubagentRegistry.js';
 import { stripClientToolNamePrefix, hasClientToolNamePrefix } from './clientTools/claudeClientToolMcpServer.js';
@@ -549,7 +549,7 @@ function mapResult(
 					// parenthesised label (see `formatTurnErrorFallback`).
 					errorType: message.subtype === 'success' ? 'error' : message.subtype,
 					...extractForwardedErrorInfo(errorText),
-					...(daemonRefusal ? { message: daemonRefusal } : {}),
+					...(daemonRefusal ? { message: daemonRefusal } : {}), // Celiador
 				}),
 			},
 		});

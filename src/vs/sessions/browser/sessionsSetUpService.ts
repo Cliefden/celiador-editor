@@ -485,7 +485,7 @@ class SessionsSetUpWidget extends Disposable {
 			try {
 				success = await this.commandService.executeCommand<boolean>('workbench.action.chat.triggerSetup', undefined, {
 					telemetrySource: 'sessionsSetup',
-					...createSessionsSignInDialogOptions(this.commandService, showReturnToVSCodeEditor, allowContinueWithoutSignIn, onContinueWithoutSignIn, this.productService.nameShort),
+					...createSessionsSignInDialogOptions(this.commandService, showReturnToVSCodeEditor, allowContinueWithoutSignIn, onContinueWithoutSignIn, this.productService.nameShort), // Celiador
 					cancellationToken: setupCancellation.token,
 					onSignInStarted: (cancel: () => void) => {
 						signingInDialogRef.value = this.instantiationService.createInstance(SessionsSigningInDialog, () => {

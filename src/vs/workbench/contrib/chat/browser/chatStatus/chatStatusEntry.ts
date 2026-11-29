@@ -13,7 +13,7 @@ import { CancellationToken, CancellationTokenSource } from '../../../../../base/
 import { disposableLongTimeout, disposableTimeout } from '../../../../../base/common/async.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
-import { IProductService } from '../../../../../platform/product/common/productService.js';
+import { IProductService } from '../../../../../platform/product/common/productService.js'; // Celiador
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { getCodeEditor } from '../../../../../editor/browser/editorBrowser.js';
@@ -142,7 +142,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 		@IStorageService private readonly storageService: IStorageService,
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@ILifecycleService lifecycleService: ILifecycleService,
-		@IProductService private readonly productService: IProductService,
+		@IProductService private readonly productService: IProductService, // Celiador
 		@IHoverService private readonly hoverService: IHoverService,
 	) {
 		super();

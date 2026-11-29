@@ -31,6 +31,7 @@ import { IContextKeyService } from '../../../../platform/contextkey/common/conte
 import { AuxiliaryBarMaximizedContext } from '../../../common/contextkeys.js';
 import { mainWindow } from '../../../../base/browser/window.js';
 import { getActiveElement } from '../../../../base/browser/dom.js';
+// Celiador: no welcomeOnboarding / chat entitlement imports; upstream's onboarding overlay isn't loaded (workbench.common.main.ts).
 
 export const restoreWalkthroughsConfigurationKey = 'workbench.welcomePage.restorableWalkthroughs';
 export type RestoreWalkthroughsConfigurationValue = { folder: string; category?: string; step?: string };
@@ -91,9 +92,11 @@ export class StartupPageRunnerContribution extends Disposable implements IWorkbe
 		@IStorageService private readonly storageService: IStorageService,
 		@INotificationService private readonly notificationService: INotificationService,
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
+		// Celiador: no IOnboardingService / IChatEntitlementService.
 	) {
 		super();
 
+		// Celiador: no this.tryShowOnboarding() here.
 		this.run().then(undefined, onUnexpectedError);
 		this._register(this.editorService.onDidCloseEditor((e) => {
 			if (e.editor instanceof GettingStartedInput) {
@@ -225,6 +228,7 @@ export class StartupPageRunnerContribution extends Disposable implements IWorkbe
 
 		return true; // do not steal focus
 	}
+	// Celiador: upstream's tryShowOnboarding() is removed with the onboarding overlay.
 }
 
 function isStartupPageEnabled(configurationService: IConfigurationService, contextService: IWorkspaceContextService, environmentService: IWorkbenchEnvironmentService) {

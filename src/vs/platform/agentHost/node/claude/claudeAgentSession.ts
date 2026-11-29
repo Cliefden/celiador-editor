@@ -17,7 +17,7 @@ import { IInstantiationService } from '../../../instantiation/common/instantiati
 import { ILogService } from '../../../log/common/log.js';
 import { IAgentConfigurationService } from '../agentConfigurationService.js';
 import { ISyncedCustomization } from '../../common/agentPluginManager.js';
-import { ClaudePermissionMode, type ClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js';
+import { ClaudePermissionMode, type ClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js'; // Celiador
 import { ClaudeRuntimeEffortLevel, toRuntimeEffortLevel, resolveClaudeEffort } from '../../common/claudeModelConfig.js';
 import { AgentPermissionKind, AgentSignal, IAgentSessionProjectInfo, type IAgentChatOwnerRef } from '../../common/agent.js';
 import type { IAgentHostClientTelemetryContext } from '../../common/agentHostTelemetry.js';
@@ -30,12 +30,12 @@ import { PendingMessage, ChatInputAnswer, ChatInputRequest, ChatInputResponseKin
 import type { ClientPluginCustomization, CustomizationEnablement } from '../../common/state/protocol/channels-session/state.js';
 import { CustomizationType, type Customization, type ToolCallResult } from '../../common/state/sessionState.js';
 import { IClaudeAgentSdkService } from './claudeAgentSdkService.js';
-import { getClaudeProtectedEditDecision } from './claudeProtectedEdits.js';
+import { getClaudeProtectedEditDecision } from './claudeProtectedEdits.js'; // Celiador
 import { buildClientMcpServers, buildOptions, toClaudeMcpServers, type ClaudeDeniedMcpServerSpec } from './claudeSdkOptions.js';
 import { claudeTransportForProvider, parseClaudeModelSelection, toClaudeSdkModelId } from './claudeModelSelection.js';
 import { buildServerToolMcpServer, CLAUDE_SERVER_TOOL_MCP_SERVER_NAME, serverToolAllowList } from './claudeServerToolMcpServer.js';
 import { convertToolCallResult } from './clientTools/claudeClientToolResult.js';
-import { readClaudePermissionMode, readClaudeProjectSettings } from './claudeSessionPermissionMode.js';
+import { readClaudePermissionMode, readClaudeProjectSettings } from './claudeSessionPermissionMode.js'; // Celiador
 import { SessionClientToolsDiff } from './clientTools/claudeSessionClientToolsModel.js';
 import { SessionClientCustomizationsDiff } from './customizations/claudeSessionClientCustomizationsModel.js';
 import { ClaudeCustomizationWatcher, buildDiscoveredCustomizations, createClaudeInternalMcpServerCustomization, resolveClaudeAgentName } from './customizations/claudeSessionCustomizationDiscovery.js';
@@ -695,13 +695,13 @@ export class ClaudeAgentSession extends Disposable implements IRematerializer {
 				telemetry,
 				traceContext,
 				getUserPromptAdditionalContext: () => this._hostInstructions?.join('\n\n'),
-				onPreToolUse: (toolName, input, cwd) => this._preToolUse(toolName, input, cwd, agentMergeRestrictedMcpServerNames),
+				onPreToolUse: (toolName, input, cwd) => this._preToolUse(toolName, input, cwd, agentMergeRestrictedMcpServerNames), // Celiador
 			},
 			ctx.transport,
 			data => this._logService.error(`[Claude SDK stderr] ${data}`),
 		);
 
-		this._logService.info(`[Claude] session ${this.sessionId}: enableFileCheckpointing=${options.enableFileCheckpointing} isResume=${ctx.isResume} settingSources=${options.settingSources?.join(',')}`);
+		this._logService.info(`[Claude] session ${this.sessionId}: enableFileCheckpointing=${options.enableFileCheckpointing} isResume=${ctx.isResume} settingSources=${options.settingSources?.join(',')}`); // Celiador
 
 		const warm = await this._sdkService.startup({ options });
 
@@ -832,7 +832,7 @@ export class ClaudeAgentSession extends Disposable implements IRematerializer {
 					telemetry,
 					traceContext,
 					getUserPromptAdditionalContext: () => this._hostInstructions?.join('\n\n'),
-					onPreToolUse: (toolName, input, cwd) => this._preToolUse(toolName, input, cwd, rebuildAgentMergeRestrictedMcpServerNames),
+					onPreToolUse: (toolName, input, cwd) => this._preToolUse(toolName, input, cwd, rebuildAgentMergeRestrictedMcpServerNames), // Celiador
 				},
 				rebuildTransport,
 				data => this._logService.error(`[Claude SDK stderr] ${data}`),

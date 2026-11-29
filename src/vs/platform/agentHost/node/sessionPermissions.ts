@@ -891,7 +891,7 @@ export class SessionPermissionManager extends Disposable {
 		for (const patternSet of [patterns, ALWAYS_CHECKED_EDIT_PATTERNS]) {
 			for (const [pattern, configuredApproval] of Object.entries(patternSet)) {
 				const isApproved = configuredApproval === true;
-				if (isApproved !== approved && globMatch(pattern, fsPath, { ignoreCase })) {
+				if (isApproved !== approved && globMatch(pattern, fsPath, { ignoreCase })) { // Celiador
 					approved = isApproved;
 				}
 			}

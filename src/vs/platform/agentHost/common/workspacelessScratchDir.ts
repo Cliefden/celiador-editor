@@ -20,7 +20,7 @@ const chatsParentFolderName = product.nameShort !== 'Code - OSS' && product.data
  * the GitHub Copilot app) nest theirs differently, such as `<date>/<name>`.
  */
 export function workspacelessChatsRoot(userHome: URI): URI {
-	return joinPath(userHome, chatsParentFolderName, 'chats');
+	return joinPath(userHome, chatsParentFolderName, 'chats'); // Celiador
 }
 
 export function workspacelessScratchDir(userHome: URI, sessionId: string): URI {

@@ -11,7 +11,7 @@ import { foreground, listActiveSelectionForeground, registerColor, transparent }
 import { getChatSessionType } from '../../common/model/chatUri.js';
 import { isAgentHostTarget, SessionType } from '../../common/chatSessionsService.js';
 import { IChatRequestVariableEntry } from '../../common/attachments/chatVariableEntries.js';
-import product from '../../../../../platform/product/common/product.js';
+import product from '../../../../../platform/product/common/product.js'; // Celiador
 import { MenuId } from '../../../../../platform/actions/common/actions.js';
 import { isCopilotAgentHostSessionType } from '../../../../../platform/agentHost/common/agentHostSessionType.js';
 import type { AgentSessionRefreshReason } from './agentSessionsModel.js';
@@ -181,7 +181,7 @@ export function getAgentCanContinueIn(provider: AgentSessionTarget): boolean {
 export function getAgentSessionProviderDescription(provider: AgentSessionTarget): string {
 	switch (provider) {
 		case AgentSessionProviders.Local:
-			return localize('chat.session.providerDescription.local', "Run tasks within {0} chat. The agent iterates via chat and works interactively to implement changes on your main workspace.", product.nameShort);
+			return localize('chat.session.providerDescription.local', "Run tasks within {0} chat. The agent iterates via chat and works interactively to implement changes on your main workspace.", product.nameShort); // Celiador
 		case AgentSessionProviders.Background:
 			return localize('chat.session.providerDescription.background', "Delegate tasks to a background agent running locally on your machine. The agent iterates via chat and works asynchronously in a Git worktree to implement changes isolated from your main workspace using the GitHub Copilot CLI.");
 		case AgentSessionProviders.Cloud:

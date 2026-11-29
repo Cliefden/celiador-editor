@@ -20,7 +20,7 @@ export const enum FishSpecies {
 }
 
 const SPECIES_COLOR: Record<FishSpecies, string> = {
-	[FishSpecies.Stable]: '#2F6BFF',
+	[FishSpecies.Stable]: '#2F6BFF', // Celiador
 	[FishSpecies.Insiders]: '#38C6F4',
 	[FishSpecies.Exploration]: '#8B4DFF',
 };

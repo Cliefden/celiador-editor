@@ -106,7 +106,7 @@ import { PolicyChannelClient } from '../../../platform/policy/common/policyIpc.j
 import { IPolicyService, NullPolicyService } from '../../../platform/policy/common/policy.js';
 import { UserDataProfilesService } from '../../../platform/userDataProfile/common/userDataProfileIpc.js';
 import { OneDataSystemAppender } from '../../../platform/telemetry/node/1dsAppender.js';
-import { TelemetryDeckAppender } from '../../../platform/telemetry/node/telemetryDeckAppender.js';
+import { TelemetryDeckAppender } from '../../../platform/telemetry/node/telemetryDeckAppender.js'; // Celiador
 import { UserDataProfilesCleaner } from './contrib/userDataProfilesCleaner.js';
 import { IRemoteTunnelService } from '../../../platform/remoteTunnel/common/remoteTunnel.js';
 import { UserDataSyncResourceProviderService } from '../../../platform/userDataSync/common/userDataSyncResourceProvider.js';

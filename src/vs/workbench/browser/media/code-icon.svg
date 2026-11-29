@@ -1,4 +1,5 @@
 <svg width="96" height="96" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- Celiador: the Celiador emblem (resources/celiador/celiador-emblem.svg) instead of the VS Code logo. -->
 <defs>
 <linearGradient id="celiadorLeft" x1="12" y1="30" x2="47" y2="80" gradientUnits="userSpaceOnUse"><stop stop-color="#38C6F4"/><stop offset="1" stop-color="#2F6BFF"/></linearGradient>
 <linearGradient id="celiadorRight" x1="49" y1="16" x2="86" y2="76" gradientUnits="userSpaceOnUse"><stop stop-color="#C77DFF"/><stop offset="1" stop-color="#5B2CF5"/></linearGradient>

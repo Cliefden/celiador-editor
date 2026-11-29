@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { match as globMatch } from '../../../base/common/glob.js';
+import { match as globMatch } from '../../../base/common/glob.js'; // Celiador
 
 export const ChatAIDisabledSettingId = 'chat.disableAIFeatures';
 export const AGENTS_WINDOW_TITLE_BAR_ICONS_SETTING = 'chat.agentsWindowTitleBarIcons.enabled';

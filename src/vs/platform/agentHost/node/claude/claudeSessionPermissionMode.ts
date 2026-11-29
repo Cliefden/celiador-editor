@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { URI } from '../../../../base/common/uri.js';
-import { type ClaudePermissionMode, type ClaudeProjectSettings, ClaudeSessionConfigKey, narrowClaudePermissionMode, narrowClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js';
+import { type ClaudePermissionMode, type ClaudeProjectSettings, ClaudeSessionConfigKey, narrowClaudePermissionMode, narrowClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js'; // Celiador
 import type { IAgentChatConfigurationTarget, IAgentConfigurationService } from '../agentConfigurationService.js';
 
 /**

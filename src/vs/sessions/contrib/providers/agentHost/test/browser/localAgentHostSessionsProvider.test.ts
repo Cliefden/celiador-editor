@@ -23,7 +23,7 @@ import { Emitter, Event } from '../../../../../../base/common/event.js';
 import { DisposableMap, DisposableStore, ImmortalReference, MutableDisposable, toDisposable, type IReference } from '../../../../../../base/common/lifecycle.js';
 import { autorun, constObservable, derived, ISettableObservable, observableFromEvent, observableValue, type IObservable } from '../../../../../../base/common/observable.js';
 import { URI } from '../../../../../../base/common/uri.js';
-import { workspacelessScratchDir } from '../../../../../../platform/agentHost/common/workspacelessScratchDir.js';
+import { workspacelessScratchDir } from '../../../../../../platform/agentHost/common/workspacelessScratchDir.js'; // Celiador
 import { ResourceMap, ResourceSet } from '../../../../../../base/common/map.js';
 import { basename, extUriIgnorePathCase, isEqual } from '../../../../../../base/common/resources.js';
 import { mock, upcastPartial } from '../../../../../../base/test/common/mock.js';
@@ -17147,14 +17147,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const session = provider.createQuickChat(provider.sessionTypes[0].id);
 		const rawId = AgentSession.id(session.resource);
-		const resource = URI.joinPath(workspacelessScratchDir(URI.file('/home/test'), rawId), 'files', 'plan.md');
+		const resource = URI.joinPath(workspacelessScratchDir(URI.file('/home/test'), rawId), 'files', 'plan.md'); // Celiador
 
 		const home = labelService.getUriHome(resource);
 		assert.deepStrictEqual({
 			home: home?.toString(),
 			label: home ? labelService.getUriLabel(home) : undefined,
 		}, {
-			home: workspacelessScratchDir(URI.file('/home/test'), rawId).toString(),
+			home: workspacelessScratchDir(URI.file('/home/test'), rawId).toString(), // Celiador
 			label: 'Copilot/Session',
 		});
 	});

@@ -250,9 +250,9 @@ function getAutoApproveHover(value: unknown | undefined, fallback: string | unde
 		case ChatPermissionLevel.Assisted:
 			return localize('agentHostChatInputPicker.assistedApprovalsHover', "An LLM judge evaluates each tool call. Tools it doesn't approve require your approval.");
 		case ChatPermissionLevel.AutoApprove:
-			return localize('agentHostChatInputPicker.autoApproveHover', "The agent runs all tools without asking for approval.");
+			return localize('agentHostChatInputPicker.autoApproveHover', "The agent runs all tools without asking for approval."); // Celiador
 		case ChatPermissionLevel.Autopilot:
-			return localize('agentHostChatInputPicker.autopilotApprovalsHover', "The agent runs tools without asking for approval and continues until the task is done.");
+			return localize('agentHostChatInputPicker.autopilotApprovalsHover', "The agent runs tools without asking for approval and continues until the task is done."); // Celiador
 	}
 	return fallback ?? localize('agentHostChatInputPicker.approvalsHover', "Controls whether the agent asks before running tools in this session.");
 }

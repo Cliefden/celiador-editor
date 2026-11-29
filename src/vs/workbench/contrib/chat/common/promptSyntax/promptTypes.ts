@@ -5,7 +5,7 @@
 
 import { LanguageSelector } from '../../../../../editor/common/languageSelector.js';
 import { localize } from '../../../../../nls.js';
-import product from '../../../../../platform/product/common/product.js';
+import product from '../../../../../platform/product/common/product.js'; // Celiador
 
 /**
  * Documentation link for the reusable prompts feature.
