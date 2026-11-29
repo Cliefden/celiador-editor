@@ -80,7 +80,7 @@ export class TerminalChatSessionResolver implements ITerminalChatSessionResolver
 		const contribution = sessionType ? this._chatSessionsService.getChatSessionContribution(sessionType) : undefined;
 		if (sessionType) {
 			try {
-				const item = await this._chatSessionsService.createNewChatSessionItem(sessionType, {
+				const item = await this._chatSessionsService.createNewChatSessionItem(sessionType, { // Celiador
 					prompt: '',
 					isEphemeral: true,
 					_meta: meta,

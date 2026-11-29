@@ -36,7 +36,7 @@ import { Emitter, Event } from '../../../../base/common/event.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { waitForState } from '../../../../base/common/observable.js';
 import { URI } from '../../../../base/common/uri.js';
-import { workspacelessChatsRoot } from '../../common/workspacelessScratchDir.js';
+import { workspacelessChatsRoot } from '../../common/workspacelessScratchDir.js'; // Celiador
 import { generateUuid, isUUID } from '../../../../base/common/uuid.js';
 import { isCancellationError } from '../../../../base/common/errors.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
@@ -1260,7 +1260,7 @@ function createTestContext(
 	chats.changeAgent = (chat, nextAgent, context) => changeAgent(chat, nextAgent, toChatContext(chat, context));
 	const getMessages = chats.getMessages.bind(agent.chats);
 	chats.getMessages = (chat, context) => getMessages(chat, toChatContext(chat, context));
-	return { agent, proxy, daemonProxy, api, sdk, sessionData, stateManager, configService, otelService, instantiationService, fileService, sdkDownloader };
+	return { agent, proxy, daemonProxy, api, sdk, sessionData, stateManager, configService, otelService, instantiationService, fileService, sdkDownloader }; // Celiador
 }
 
 /** Drains the microtask queue so awaited refresh writes settle. */
@@ -2557,7 +2557,7 @@ suite('ClaudeAgent', () => {
 			const sessionId = created.sdkSessionId;
 			// The scratch dir is keyed by the AH session id — the SDK
 			// conversation id is minted independently by the chat seam.
-			const expected = URI.joinPath(workspacelessChatsRoot(userHome), AgentSession.id(created.session));
+			const expected = URI.joinPath(workspacelessChatsRoot(userHome), AgentSession.id(created.session)); // Celiador
 			assert.strictEqual(created.resolvedWorkingDirectory?.fsPath, expected.fsPath);
 			await fs.access(expected.fsPath);
 
@@ -6002,12 +6002,12 @@ suite('ClaudeAgent', () => {
 			branchAbsent: properties['branch'] === undefined,
 		}, {
 			topLevelType: 'object',
-			propertyKeys: ['permissionMode', 'permissions', 'projectSettings', SessionConfigKey.SensitiveEditLocations].sort(),
+			propertyKeys: ['permissionMode', 'permissions', 'projectSettings', SessionConfigKey.SensitiveEditLocations].sort(), // Celiador
 			permissionModeType: 'string',
 			permissionModeEnum: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'],
 			permissionModeDefault: 'default',
 			permissionsType: 'object',
-			values: { permissionMode: 'default', projectSettings: 'load' },
+			values: { permissionMode: 'default', projectSettings: 'load' }, // Celiador
 			autoApproveAbsent: true,
 			modeAbsent: true,
 			isolationAbsent: true,
@@ -9301,7 +9301,7 @@ suite('ClaudeAgent — Phase 11 customizations', () => {
 				?? (chat.scheme === 'ahp-chat' ? URI.parse(requireMintedTestChatOwner(chat.toString())) : chat);
 			return sendMessage(chat, prompt, workingDirectoriesOrDirectory, attachments, turnId, senderClientId, clientType, { ...createAgentChatContext(stateManager, authenticationService, session, chat, stateManager.resolveChatStorageResource(session.toString(), chat.toString()), undefined), ...explicit });
 		};
-		return { agent, proxy, daemonProxy, api, sdk, sessionData, stateManager, configService, otelService, instantiationService, fileService, sdkDownloader };
+		return { agent, proxy, daemonProxy, api, sdk, sessionData, stateManager, configService, otelService, instantiationService, fileService, sdkDownloader }; // Celiador
 	}
 
 	function publishReducerCustomizations(stateManager: AgentHostStateManager, session: URI, customizations: readonly Customization[]): void {
@@ -10518,7 +10518,7 @@ suite('ClaudeAgent — Phase 11 customizations', () => {
 			const created = await createSession(agent, {});
 			const additionalChat = URI.parse(buildChatUri(created.session.toString(), 'chat-1'));
 			const additional = await agent.chats.createChat(additionalChat, chatContext(additionalChat), {});
-			const expected = URI.joinPath(workspacelessChatsRoot(userHome), AgentSession.id(created.session));
+			const expected = URI.joinPath(workspacelessChatsRoot(userHome), AgentSession.id(created.session)); // Celiador
 
 			const additionalId = AgentSession.id(additional!.backingSession!);
 			sdk.nextQueryMessages = [makeSystemInitMessage(additionalId), makeResultSuccess(additionalId)];
@@ -10539,7 +10539,7 @@ suite('ClaudeAgent — Phase 11 customizations', () => {
 	test('createChat and a later send recreate a missing recorded scratch folder', async () => {
 		const userHome = URI.file(await fs.mkdtemp(`${os.tmpdir()}/claude-nested-qc-home-`));
 		const { agent, sdk } = createTestContext(disposables, { userHome });
-		const nestedFolder = URI.joinPath(workspacelessChatsRoot(userHome), 'nested-chat-folder');
+		const nestedFolder = URI.joinPath(workspacelessChatsRoot(userHome), 'nested-chat-folder'); // Celiador
 		try {
 			await agent.authenticate(GITHUB_COPILOT_PROTECTED_RESOURCE.resource, 'tok');
 
@@ -10582,7 +10582,7 @@ suite('ClaudeAgent — Phase 11 customizations', () => {
 	test('a workspace-less chat moved under a foldered session keeps its folder and resumes with it', async () => {
 		const userHome = URI.file(await fs.mkdtemp(`${os.tmpdir()}/claude-moved-qc-home-`));
 		const { agent, sdk } = createTestContext(disposables, { userHome });
-		const nestedFolder = URI.joinPath(workspacelessChatsRoot(userHome), 'moved-chat-folder');
+		const nestedFolder = URI.joinPath(workspacelessChatsRoot(userHome), 'moved-chat-folder'); // Celiador
 		try {
 			await agent.authenticate(GITHUB_COPILOT_PROTECTED_RESOURCE.resource, 'tok');
 

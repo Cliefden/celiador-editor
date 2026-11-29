@@ -56,7 +56,7 @@ import { IDefaultAccountService } from '../../../../../platform/defaultAccount/c
 import { IHostService } from '../../../../services/host/browser/host.js';
 import { IOutputService } from '../../../../services/output/common/output.js';
 import { IExtensionsWorkbenchService } from '../../../extensions/common/extensions.js';
-import { IAuthenticationService } from '../../../../services/authentication/common/authentication.js';
+import { IAuthenticationService } from '../../../../services/authentication/common/authentication.js'; // Celiador
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { SessionType } from '../../common/chatSessionsService.js';
 
@@ -202,7 +202,7 @@ export class SetupAgent extends Disposable implements IChatAgentImplementation {
 		@IOutputService private readonly outputService: IOutputService,
 		@IExtensionsWorkbenchService private readonly extensionsWorkbenchService: IExtensionsWorkbenchService,
 		@ICommandService private readonly commandService: ICommandService,
-		@IAuthenticationService private readonly authenticationService: IAuthenticationService,
+		@IAuthenticationService private readonly authenticationService: IAuthenticationService, // Celiador
 		@IProductService private readonly productService: IProductService,
 	) {
 		super();

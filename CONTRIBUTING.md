@@ -6,6 +6,16 @@ Write the issue the way you would brief a colleague: what to change, where, and 
 
 This repository is a hard fork of VS Code. For editor-core work, the coding guidelines and validation strategy in [`.claude/CLAUDE.md`](.claude/CLAUDE.md) apply (TypeScript style, `scripts/test.sh --grep`, when to type-check). Keep Celiador changes to `src/vs/**` localized and marked as Celiador edits so upstream rebases stay tractable; see [`ECOSYSTEM.md`](ECOSYSTEM.md) for how this repository relates to the daemon, Celiador Remote, the iPhone app and the site.
 
+### Editing upstream files
+
+Every change to a file that also exists upstream carries the word `Celiador` on or next to the changed lines, so `git grep -n Celiador` finds it during an upstream sync:
+
+- A one-line change ends in `// Celiador` (or `// Celiador: <why>` when the reason isn't obvious). A comment line gets `(Celiador)`, an SVG `<!-- Celiador: … -->`.
+- A larger change sits between `// --- Start Celiador ---` and `// --- End Celiador ---`.
+- Removed lines leave a `// Celiador: …` comment where they were.
+- Don't delete upstream files or modules. A deleted file conflicts with every upstream change to it. Keep the file as upstream has it and switch the feature off in one marked place instead (for example, upstream's welcome onboarding stays in `welcomeOnboarding/`, unchanged, and is simply not imported by `workbench.common.main.ts`).
+- New Celiador-only files go in files named `celiador*` where possible, so they never conflict.
+
 The rest of this file is the upstream VS Code contributor guide, kept for reference on how to write a good bug report.
 
 ---

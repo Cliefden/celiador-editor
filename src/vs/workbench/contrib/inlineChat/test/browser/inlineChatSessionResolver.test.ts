@@ -62,7 +62,7 @@ class TestChatSessionsService extends mock<IChatSessionsService>() {
 
 	override getChatSessionContribution(sessionType: string): ResolvedChatSessionsExtensionPoint | undefined {
 		this.contributionLookups.push(sessionType);
-		return this.extraContributions.get(sessionType) ?? (this.contribution?.type === sessionType ? this.contribution : undefined);
+		return this.extraContributions.get(sessionType) ?? (this.contribution?.type === sessionType ? this.contribution : undefined); // Celiador
 	}
 
 	override async createNewChatSessionItem(sessionType: string, request: IChatNewSessionRequest): Promise<IChatSessionItem | undefined> {

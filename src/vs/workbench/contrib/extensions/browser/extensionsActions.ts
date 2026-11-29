@@ -5,7 +5,7 @@
 
 import './media/extensionActions.css';
 import { localize, localize2 } from '../../../../nls.js';
-import product from '../../../../platform/product/common/product.js';
+import product from '../../../../platform/product/common/product.js'; // Celiador
 import { IAction, Action, Separator, SubmenuAction, IActionChangeEvent } from '../../../../base/common/actions.js';
 import { Delayer, Promises, Throttler } from '../../../../base/common/async.js';
 import { Emitter, Event } from '../../../../base/common/event.js';

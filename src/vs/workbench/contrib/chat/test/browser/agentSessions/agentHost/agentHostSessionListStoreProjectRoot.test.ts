@@ -89,7 +89,7 @@ suite('AgentHostSessionListStore - project root', () => {
 		assert.deepStrictEqual({ off, on, offAgain: shown() }, {
 			off: ['in-folder', 'worktree'],
 			on: ['in-folder', 'worktree'],
-			offAgain: ['in-folder', 'worktree'],
+			offAgain: ['in-folder', 'worktree'], // Celiador
 		});
 	});
 

@@ -10,7 +10,7 @@ import { delimiter, dirname, normalize } from '../../../../base/common/path.js';
 import { URI } from '../../../../base/common/uri.js';
 import { rgDiskPath } from '../../../../base/node/ripgrep.js';
 import { AiAgentEnvValue, AiAgentEnvVar } from '../../../chat/common/aiAgentEnv.js';
-import { ClaudePermissionMode, type ClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js';
+import { ClaudePermissionMode, type ClaudeProjectSettings } from '../../common/claudeSessionConfigKeys.js'; // Celiador
 import { resolveClaudeEffort } from '../../common/claudeModelConfig.js';
 import { PendingRequestRegistry } from '../../common/pendingRequestRegistry.js';
 import type { ModelSelection } from '../../common/state/protocol/state.js';
@@ -167,7 +167,7 @@ export async function buildOptions(
 		hooks.PreToolUse = [{
 			hooks: [async hookInput => {
 				const preToolUse = hookInput as PreToolUseHookInput;
-				return input.onPreToolUse?.(preToolUse.tool_name, preToolUse.tool_input, preToolUse.cwd) ?? {};
+				return input.onPreToolUse?.(preToolUse.tool_name, preToolUse.tool_input, preToolUse.cwd) ?? {}; // Celiador
 			}],
 		}];
 	}

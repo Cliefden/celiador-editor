@@ -206,7 +206,7 @@ suite('ChatSetupController', () => {
 			new class extends mock<ILifecycleService>() { }(),
 			new class extends mock<IQuickInputService>() { }(),
 			new class extends mock<IDefaultAccountService>() { }(),
-			new class extends mock<IProductService>() { override readonly nameShort = 'Code - OSS'; }(),
+			new class extends mock<IProductService>() { override readonly nameShort = 'Code - OSS'; }(), // Celiador
 			new class extends mock<IWorkspaceTrustManagementService>() { }(),
 			new NullAgentHostService(),
 			new class extends mock<IAuthenticationService>() { }(),

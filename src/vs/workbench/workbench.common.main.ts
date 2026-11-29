@@ -414,6 +414,11 @@ import './contrib/welcomeWalkthrough/browser/walkThrough.contribution.js';
 import './contrib/welcomeViews/common/viewsWelcome.contribution.js';
 import './contrib/welcomeViews/common/newFile.contribution.js';
 
+// Celiador: upstream's Welcome Onboarding (contrib/welcomeOnboarding, kept in the
+// tree unchanged so syncs merge cleanly) is not loaded: its overlay and its
+// "Welcome Onboarding 2026" command lead with Copilot. startupPage.ts doesn't
+// ask for IOnboardingService either.
+
 // Onboarding (scenario engine)
 import './contrib/onboarding/browser/onboarding.contribution.js';
 import './contrib/chat/browser/onboarding/modelPickerTryout.contribution.js';

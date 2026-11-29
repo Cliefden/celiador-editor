@@ -35,7 +35,7 @@ export function createSessionsSignInDialogOptions(
 		allowContinueWithoutSignIn,
 		renderDialogFooter: showReturnToVSCodeEditor ? (footer: HTMLElement) => createDialogAction(
 			footer,
-			localize('sessions.returnToEditor', "Return to {0} Editor", editorName),
+			localize('sessions.returnToEditor', "Return to {0} Editor", editorName), // Celiador
 			() => {
 				void commandService.executeCommand<void>(RETURN_TO_VSCODE_EDITOR_COMMAND_ID).catch(onUnexpectedError);
 			}

@@ -503,7 +503,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 			combinedLabel: 'Allow all',
 			separate: { combined: false, visible: '', label: 'Allow all' },
 			permissionFocusRestored: true, modeFocusRestored: true,
-			permissionHover: 'The agent asks before running tools unless your configured settings allow the tool.',
+			permissionHover: 'The agent asks before running tools unless your configured settings allow the tool.', // Celiador
 			selected: { mode: 'plan', approvalMode: 'manual' },
 		});
 	});
@@ -1566,7 +1566,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 			assert.deepStrictEqual({ unattributed, levels, dispatches }, {
 				unattributed: ['Unavailable', 'Unavailable'],
 				levels: [
-					{ label: 'Manual permissions', disabled: false, badge: undefined, detail: undefined, ariaDescription: undefined, description: undefined, hover: 'The agent asks before running tools unless your configured settings allow the tool.' },
+					{ label: 'Manual permissions', disabled: false, badge: undefined, detail: undefined, ariaDescription: undefined, description: undefined, hover: 'The agent asks before running tools unless your configured settings allow the tool.' }, // Celiador
 					{ label: 'Assisted permissions', disabled: true, badge: undefined, detail: undefined, ...policy },
 					{ label: 'Allow all', disabled: true, badge: undefined, detail: undefined, ...policy },
 				],
@@ -2410,7 +2410,7 @@ suite('AgentHostChatInputPicker - resolveConfigChipValue', () => {
 				unsandboxed: getConfigPickerTriggerHover(SessionConfigKey.AutoApprove, approvalsSchema, 'autoApprove', false),
 				sandboxed: getConfigPickerTriggerHover(SessionConfigKey.AutoApprove, approvalsSchema, 'autoApprove', false, true),
 			}, {
-				unsandboxed: 'The agent runs all tools without asking for approval.',
+				unsandboxed: 'The agent runs all tools without asking for approval.', // Celiador
 				sandboxed: 'The agent runs all tools without asking for approval. Terminal commands are sandboxed.',
 			});
 		});
@@ -2421,7 +2421,7 @@ suite('AgentHostChatInputPicker - resolveConfigChipValue', () => {
 				bypass: getConfigPickerItemHover(SessionConfigKey.AutoApprove, { value: 'autoApprove', label: 'Allow all', description: 'Runs tool calls without asking' }, false),
 			}, {
 				auto: 'An LLM judge evaluates each tool call. Tools it doesn\'t approve require your approval.',
-				bypass: 'The agent runs all tools without asking for approval.',
+				bypass: 'The agent runs all tools without asking for approval.', // Celiador
 			});
 		});
 

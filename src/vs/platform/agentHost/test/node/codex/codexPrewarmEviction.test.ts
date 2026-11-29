@@ -64,7 +64,7 @@ import { sessionServerToolDefinitions, sessionToolRequiresConfirmation } from '.
 import { CODEX_COMMAND_OUTPUT_INLINE_CHAR_LIMIT } from '../../../node/codex/codexTerminalOutput.js';
 import { createTestGitHubEndpointService } from '../testGitHubEndpointService.js';
 import { CodexSessionConfigKey } from '../../../common/codexSessionConfigKeys.js';
-import { workspacelessChatsRoot } from '../../../common/workspacelessScratchDir.js';
+import { workspacelessChatsRoot } from '../../../common/workspacelessScratchDir.js'; // Celiador
 import type { SelectedCapabilityRoot } from '../../../node/codex/protocol/generated/v2/SelectedCapabilityRoot.js';
 import type { ConfigEdit } from '../../../node/codex/protocol/generated/v2/ConfigEdit.js';
 import type { TurnStartParams } from '../../../node/codex/protocol/generated/v2/TurnStartParams.js';
@@ -1272,7 +1272,7 @@ suite('CodexAgent prewarm eviction', () => {
 			independentChatDirectory: directoryName.startsWith('chat-') && isUUID(directoryName.slice('chat-'.length)),
 			resumeCwd: resume.params.cwd,
 		}, {
-			scratchRoot: workspacelessChatsRoot(userHome).fsPath,
+			scratchRoot: workspacelessChatsRoot(userHome).fsPath, // Celiador
 			independentChatDirectory: true,
 			resumeCwd: start.params.cwd,
 		});
@@ -4576,7 +4576,7 @@ suite('CodexAgent prewarm eviction', () => {
 		peer.exit();
 
 		const directoryName = basename(forkDirectory);
-		const scratchRoot = workspacelessChatsRoot(userHome).fsPath;
+		const scratchRoot = workspacelessChatsRoot(userHome).fsPath; // Celiador
 		assert.deepStrictEqual({
 			sourceCwd: start.params.cwd,
 			forkScratchRoot: dirname(forkDirectory),

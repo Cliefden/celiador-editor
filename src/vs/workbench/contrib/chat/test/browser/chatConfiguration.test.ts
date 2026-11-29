@@ -24,7 +24,7 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import '../../browser/agentSessionsConfiguration.js';
 import { copilotPolicyHelperConfigurationProperties } from '../../browser/copilotPolicyHelperConfiguration.js';
 import { IPluginMarketplaceService } from '../../common/plugins/pluginMarketplaceService.js';
-import product from '../../../../../platform/product/common/product.js';
+import product from '../../../../../platform/product/common/product.js'; // Celiador
 import { IWorkspaceContextService, WorkbenchState } from '../../../../../platform/workspace/common/workspace.js';
 import { testIWorkspace } from '../../../../../platform/workspace/test/common/testWorkspace.js';
 
@@ -288,7 +288,7 @@ suite('Chat configuration', () => {
 			experiment: persistentProgressSetting.experiment,
 		}, {
 			type: 'string',
-			default: expectedProgressDefault,
+			default: expectedProgressDefault, // Celiador
 			tags: ['experimental'],
 			experiment: { mode: 'auto', name: 'config.chat.experimental.persistentProgress' },
 		});
@@ -306,7 +306,7 @@ suite('Chat configuration', () => {
 		}, {
 			settings: ['chat.progressBorder.enabled', 'chat.persistentProgress', 'chat.persistentProgressVerbosity', 'chat.responseStats', 'chat.responseStatsTokens'],
 			type: 'string',
-			default: expectedProgressDefault,
+			default: expectedProgressDefault, // Celiador
 			values: ['off', 'draw', 'drawMonochrome', 'drawMonochromeNoIcon'],
 			labels: ['Off', 'Draw', 'Draw (Monochrome)', 'Draw (Monochrome, No Icon)'],
 			descriptions: 4,

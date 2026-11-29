@@ -1256,10 +1256,10 @@ export async function resolveAuthenticationInteractively(
 				});
 			}
 			logService.info(`${options.logPrefix} Interactive authentication succeeded for ${resource.resource}`);
-			anyResolved = true;
+			anyResolved = true; // Celiador
 			continue;
 		}
-		const unresolved: Unresolved = { resource, resolution: existingSessionResolution, rejectedSession };
+		const unresolved: Unresolved = { resource, resolution: existingSessionResolution, rejectedSession }; // Celiador
 		firstUnresolved ??= unresolved;
 		if (resource.required !== false) {
 			// A required resource keeps upstream's behaviour: prompt for it at once.
@@ -1268,12 +1268,12 @@ export async function resolveAuthenticationInteractively(
 		}
 	}
 
-	const toPrompt = firstUnresolvedRequired ?? (anyResolved ? undefined : firstUnresolved);
+	const toPrompt = firstUnresolvedRequired ?? (anyResolved ? undefined : firstUnresolved); // Celiador
 	if (!toPrompt) {
 		return anyResolved;
 	}
 
-	const { resource, resolution, rejectedSession } = toPrompt;
+	const { resource, resolution, rejectedSession } = toPrompt; // Celiador
 	reportAgentHostAuthRecovery(telemetryService, {
 		trigger: 'sessionCreation',
 		action: 'prompt',

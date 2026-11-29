@@ -12,10 +12,10 @@ import { LOCAL_AGENT_HOST_SCHEME_PREFIX } from '../../../../../../platform/agent
 import type { AgentSdkDownloadStatus, IAgentSdkSetupInfo } from '../../../../../../platform/agentHost/common/agentSdkSetup.js';
 import type { RootState } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import { CommandsRegistry } from '../../../../../../platform/commands/common/commands.js';
-import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js';
+import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js'; // Celiador
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { ServicesAccessor } from '../../../../../../platform/instantiation/common/instantiation.js';
-import { IProductService } from '../../../../../../platform/product/common/productService.js';
+import { IProductService } from '../../../../../../platform/product/common/productService.js'; // Celiador
 import { IWorkbenchContribution } from '../../../../../common/contributions.js';
 import { IAgentSdkSetupService, type AgentSdkSetupState } from '../../../../../services/agentHost/browser/agentSdkSetupService.js';
 import { ICodexAccountService } from '../../../../../services/agentHost/browser/codexAccountService.js';
@@ -318,7 +318,7 @@ export class AgentHostSdkSetupNotificationContribution extends Disposable implem
 		@IChatEntitlementService private readonly _chatEntitlementService: IChatEntitlementService,
 		@IAgentHostService private readonly _agentHostService: IAgentHostService,
 		@ICodexAccountService private readonly _codexAccountService: ICodexAccountService,
-		@IProductService private readonly _productService: IProductService,
+		@IProductService private readonly _productService: IProductService, // Celiador
 		@IContextKeyService private readonly _contextKeyService: IContextKeyService,
 	) {
 		super();

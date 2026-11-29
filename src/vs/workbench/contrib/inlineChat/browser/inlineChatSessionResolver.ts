@@ -56,11 +56,11 @@ export class InlineChatSessionResolver implements IInlineChatSessionResolver {
 		const meta = getInlineChatSessionMeta(languageId, targetUri);
 		let modelRef: IChatModelReference | undefined;
 		const agentHostEnabled = this._configurationService.getValue<boolean>(ChatConfiguration.InlineChatAgentHostEnabled) === true;
-		const sessionType = agentHostEnabled ? this._findInlineAgentHostSessionType() : undefined;
+		const sessionType = agentHostEnabled ? this._findInlineAgentHostSessionType() : undefined; // Celiador
 		const contribution = sessionType ? this._chatSessionsService.getChatSessionContribution(sessionType) : undefined;
 		if (sessionType) {
 			try {
-				const item = await this._chatSessionsService.createNewChatSessionItem(sessionType, {
+				const item = await this._chatSessionsService.createNewChatSessionItem(sessionType, { // Celiador
 					prompt: '',
 					isEphemeral: true,
 					_meta: meta,
@@ -85,7 +85,7 @@ export class InlineChatSessionResolver implements IInlineChatSessionResolver {
 
 		modelRef = this._chatService.startNewLocalSession(ChatAgentLocation.EditorInline, {
 			canUseTools: false /* SEE https://github.com/microsoft/vscode/issues/279946 */,
-			sessionTypeSelectionReason: sessionType ? getLocalFallbackSessionTypeSelectionReason(sessionType, false) : undefined,
+			sessionTypeSelectionReason: sessionType ? getLocalFallbackSessionTypeSelectionReason(sessionType, false) : undefined, // Celiador
 		});
 		if (token.isCancellationRequested) {
 			modelRef.dispose();

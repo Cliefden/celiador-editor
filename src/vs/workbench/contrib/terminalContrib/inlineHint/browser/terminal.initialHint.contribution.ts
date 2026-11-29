@@ -294,7 +294,7 @@ class TerminalInitialHintWidget extends Disposable {
 		}
 
 		// Copilot CLI hint (only shown when AI features are enabled)
-		if (!aiFeaturesHidden && product.nameShort === 'Code - OSS') {
+		if (!aiFeaturesHidden && product.nameShort === 'Code - OSS') { // Celiador
 			const handleCopilotCliClick = () => {
 				this._telemetryService.publicLog2<WorkbenchActionExecutedEvent, WorkbenchActionExecutedClassification>('workbenchActionExecuted', {
 					id: 'terminalCopilotCli.hintAction',

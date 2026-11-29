@@ -411,6 +411,6 @@ if (OpenPrivacyStatementUrlAction.AVAILABLE) {
 
 registerAction2(GetStartedWithAccessibilityFeatures);
 
-if (isCodeOss) {
+if (isCodeOss) { // Celiador
 	registerAction2(AskVSCodeCopilot);
 }

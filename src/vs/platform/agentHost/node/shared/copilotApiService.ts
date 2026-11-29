@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type Anthropic from '@anthropic-ai/sdk';
-import type { CAPIClient, CCAModel, IExtensionInformation } from '@vscode/copilot-api';
+import type { CAPIClient, CCAModel, IExtensionInformation } from '@vscode/copilot-api'; // Celiador
 import { Emitter, type Event } from '../../../../base/common/event.js';
 
 /**
@@ -714,7 +714,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 				suppressIntegrationId: options?.suppressIntegrationId,
 				signal: options?.signal,
 			},
-			{ type: (await loadCopilotApi()).RequestType.Models },
+			{ type: (await loadCopilotApi()).RequestType.Models }, // Celiador
 		);
 
 		if (!response.ok) {
@@ -762,7 +762,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 				body,
 				signal: options?.signal,
 			},
-			{ type: (await loadCopilotApi()).RequestType.ChatResponses },
+			{ type: (await loadCopilotApi()).RequestType.ChatResponses }, // Celiador
 		);
 
 		this._logService.info(`[CopilotApiService] responses status=${response.status}, requestId=${requestId}`);
@@ -816,7 +816,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 					body,
 					signal: options?.signal,
 				},
-				{ type: (await loadCopilotApi()).RequestType.ChatCompletions },
+				{ type: (await loadCopilotApi()).RequestType.ChatCompletions }, // Celiador
 			);
 
 			if (!response.ok) {
@@ -981,7 +981,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 				body,
 				signal: options?.signal,
 			},
-			{ type: (await loadCopilotApi()).RequestType.ChatMessages },
+			{ type: (await loadCopilotApi()).RequestType.ChatMessages }, // Celiador
 		);
 		if (!response.ok) {
 			if (response.status === 401 || response.status === 403) {
@@ -1245,7 +1245,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 		const enterpriseUri = this._gitHubEndpointService.getEnterpriseUri();
 		const { extensionInfo } = await this._getCapiBase();
 		const fetch = this._fetch;
-		const capiClient = new (await loadCopilotApi()).CAPIClient(extensionInfo, COPILOT_LICENSE_AGREEMENT, {
+		const capiClient = new (await loadCopilotApi()).CAPIClient(extensionInfo, COPILOT_LICENSE_AGREEMENT, { // Celiador
 			fetch: (url, options) => fetch(url, {
 				method: options.method ?? 'GET',
 				headers: options.headers,

@@ -1307,7 +1307,7 @@ export class IssueReporterOverlay {
 			case IssueSource.AgentsWindow:
 				return localize('agentsWindow', "Agents Window");
 			case IssueSource.Extension:
-				return this.selectedExtension?.displayName || this.selectedExtension?.name || localize('extensionSource', "A {0} extension", product.nameShort);
+				return this.selectedExtension?.displayName || this.selectedExtension?.name || localize('extensionSource', "A {0} extension", product.nameShort); // Celiador
 			case IssueSource.Marketplace:
 				return localize('marketplace', "Extensions Marketplace");
 			case IssueSource.Unknown:
@@ -1331,6 +1331,7 @@ export class IssueReporterOverlay {
 	 */
 	private updateDescriptionGuidance(): void {
 		const markdownHint = localize('markdownSupported', "Markdown formatting is supported.");
+		// Celiador: no perfWikiUrl (Microsoft's performance wiki); see below.
 
 		// Reset before updating
 		this.descriptionGuidanceDisposables.clear();

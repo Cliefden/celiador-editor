@@ -7,6 +7,7 @@ import { Event } from '../../../../../base/common/event.js';
 import { Disposable, DisposableStore, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { ICopilotHomeService } from '../../../../environment/common/copilotHome.js';
 import { INativeEnvironmentService } from '../../../../environment/common/environment.js';
+// Celiador: createDecorator moved to ./localModelSetup.ts with the service decorator.
 import { ILogService } from '../../../../log/common/log.js';
 import { IProductService } from '../../../../product/common/productService.js';
 import { IRequestService } from '../../../../request/common/request.js';

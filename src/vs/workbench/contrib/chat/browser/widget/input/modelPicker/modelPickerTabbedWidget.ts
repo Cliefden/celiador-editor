@@ -34,7 +34,7 @@ import { defaultButtonStyles, defaultSelectBoxStyles } from '../../../../../../.
 import { IOpenerService } from '../../../../../../../platform/opener/common/opener.js';
 import { Link } from '../../../../../../../platform/opener/browser/link.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../../../platform/storage/common/storage.js';
-import { IProductService } from '../../../../../../../platform/product/common/productService.js';
+import { IProductService } from '../../../../../../../platform/product/common/productService.js'; // Celiador
 import { StateType } from '../../../../../../../platform/update/common/update.js';
 import { URI } from '../../../../../../../base/common/uri.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../../../services/chat/common/chatEntitlementService.js';
@@ -201,7 +201,7 @@ export class TabbedModelPicker extends Disposable {
 		@IContextKeyService private readonly _contextKeyService: IContextKeyService,
 		@IKeybindingService private readonly _keybindingService: IKeybindingService,
 		@IEditorService private readonly _editorService: IEditorService,
-		@IProductService private readonly _productService: IProductService,
+		@IProductService private readonly _productService: IProductService, // Celiador
 	) {
 		super();
 		this._widget = this._register(instantiationService.createInstance(TabbedActionListWidget));
