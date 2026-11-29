@@ -28,6 +28,7 @@ import { TabbedActionListWidget } from '../../../../../../../../platform/actionW
 import { IConfigurationChangeEvent, IConfigurationService, IConfigurationValue } from '../../../../../../../../platform/configuration/common/configuration.js';
 import { TestConfigurationService } from '../../../../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IProductService } from '../../../../../../../../platform/product/common/productService.js'; // Celiador
+import product from '../../../../../../../../platform/product/common/product.js'; // Celiador
 import { IContextViewDelegate, IContextViewService } from '../../../../../../../../platform/contextview/browser/contextView.js';
 import { IContextKeyService } from '../../../../../../../../platform/contextkey/common/contextkey.js';
 import { ContextKeyService } from '../../../../../../../../platform/contextkey/browser/contextKeyService.js';
@@ -2287,7 +2288,7 @@ suite('TabbedModelPicker', () => {
 			});
 			const gatedRow = Array.from(result.popup.querySelectorAll<HTMLElement>('.monaco-list-row'))
 				.find(row => row.querySelector('.title')?.textContent === 'Gated')!;
-			const update = gatedRow.textContent?.includes('Update VS Code');
+			const update = gatedRow.textContent?.includes(`Update ${product.nameShort}`); // Celiador: the label names the product
 			gatedRow.click();
 			const gatedSelections = [...result.selections];
 			reopen(result);

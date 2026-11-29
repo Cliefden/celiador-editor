@@ -121,3 +121,8 @@ jobs:
 
       - name: agentHost browser unit tests
         run: node test/unit/browser/index.js --browser chromium --runGlob "vs/workbench/contrib/chat/test/browser/agentSessions/agentHost/*.test.js"
+
+      # Celiador edits these areas (issue reporter destination, model picker
+      # update label); their upstream tests drifted unnoticed until #136.
+      - name: Issue reporter and model picker browser unit tests
+        run: node test/unit/browser/index.js --browser chromium --runGlob "vs/workbench/contrib/{issue/test/browser,chat/test/browser/widget/input/modelPicker}/*.test.js"
