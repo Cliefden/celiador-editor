@@ -167,6 +167,10 @@ Don't revert an upstream sync merge on `main` to roll back: a revert of a merge 
 
 `release-linux.sh` writes into the same manifest. Treat `linux-x64` entries the same way (change the `platform` in the script above).
 
+### Windows
+
+`release-windows.sh` writes into the same manifest too. Treat `win32-x64-user` (and `win32-arm64-user`) entries the same way.
+
 ## Channels
 
 The same pipeline cuts the test and dev channels (`CHANNELS.md`): run
@@ -262,3 +266,65 @@ then `apt-get update && apt-get install -y /pkg/Celiador-linux-x64-*.deb && celi
 
 Follow-ups: arm64 in the matrix; `.deb`/`.rpm` GPG signing so apt/dnf repos
 become possible; snap/flatpak only if testers ask.
+
+## Windows
+
+Same feed, same manifest; Authenticode signing is optional and decided by
+repository secrets. The pieces:
+
+| Piece | Where | What it does |
+|---|---|---|
+| `.github/workflows/release-windows.yml` | this repo | Manual (any channel, optional arm64 leg) or a `Cliefden/celiador` train tag (test). Job *Build* runs on a hosted `windows-2022` runner: `channel.sh`, `gulp vscode-win32-<arch>-min`, `-inno-updater`, signs every not-yet-signed `.exe`/`.dll`/`.node` in the app, `-user-setup`, signs the installer, verifies the signatures, and hands `Celiador-win32-<arch>-user-setup-<version>.exe` + `Celiador-win32-<arch>-<version>.zip` over as a 1-day artifact. Job *Publish* runs the script on the self-hosted Mac. |
+| `build/celiador/release-windows.sh` | this repo | Reads `product.json` out of the zip (commit, build number, channel, extension present), renames both files to carry the commit, hashes them, merges a `win32-<arch>-user` manifest entry (`archive` = the user setup `.exe`, the `.zip` under `assets.zip`) into the channel's manifest and with `--publish` rsyncs files first, manifest last. `--require-signed` (passed for prod unless *allow_unsigned* is ticked) refuses a build without the `SIGNED` marker the build job writes. |
+| `build/celiador/sign-windows.ps1` | this repo | The certificate-file signer: signtool with a `.pfx`, RFC 3161 timestamp, over a catalog of paths. |
+| `GET /api/update/win32-x64-user/<quality>/<commit>` | daemon | What an installed user-setup Celiador polls. `url` is the entry's `archive`, i.e. the setup `.exe`, which the updater downloads, checks against `sha256hash` and runs silently. |
+
+Why `archive` is the installer: the Windows updater runs whatever `url` names as
+an Inno Setup installer, and the daemon's feed answers with `archive`. A zip
+there would break every in-place update. Only the user setup is published: a
+system-setup install would poll `win32-x64`, and a zip install
+`win32-x64-archive`, and find nothing (no update offered, nothing broken).
+
+### Signing (pick one)
+
+Without signing secrets the build is unsigned, with a notice: Windows installs
+it, but SmartScreen shows "Windows protected your PC" until the file builds
+reputation. Prod publishes refuse that unless *allow_unsigned* is ticked; test
+and dev publish unsigned builds freely.
+
+- **Azure Artifact Signing** (formerly Trusted Signing; recommended). Cheapest
+  route to a publicly trusted signature (a monthly subscription, no hardware
+  token, keys stay in Azure, certificates rotate daily and timestamps keep old
+  signatures valid). Needs an Azure subscription, an Artifact Signing account, a
+  completed identity validation (individuals and organisations; check the
+  current eligibility rules for your country), a *Public Trust* certificate
+  profile, and an app registration with the *Artifact Signing Certificate Profile
+  Signer* role on the account (named *Trusted Signing Certificate Profile Signer* before the rename). Secrets: `CELIADOR_AZURE_TENANT_ID`,
+  `CELIADOR_AZURE_CLIENT_ID`, `CELIADOR_AZURE_CLIENT_SECRET`,
+  `CELIADOR_TRUSTED_SIGNING_ENDPOINT` (e.g. `https://weu.codesigning.azure.net/`),
+  `CELIADOR_TRUSTED_SIGNING_ACCOUNT`, `CELIADOR_TRUSTED_SIGNING_PROFILE`. The
+  workflow uses `Azure/artifact-signing-action` (pinned). Setting only some of
+  the six fails the build at once.
+- **A certificate file** (`.pfx`). Secrets: `CELIADOR_WIN_CERT_PFX` (base64 of
+  the `.pfx`: `base64 -i cert.pfx | gh secret set CELIADOR_WIN_CERT_PFX --repo
+  Cliefden/celiador-editor`) and `CELIADOR_WIN_CERT_PASSWORD`. Note that since
+  June 2023 publicly trusted (OV/EV) code-signing keys must live on a hardware
+  token or HSM, so a CA no longer issues an exportable `.pfx`; this route is
+  realistic only for a self-signed or internal certificate (useful for testing
+  the pipeline; Windows does not trust it) or a cloud HSM whose provider still
+  hands out a file-based credential. For a hardware-token certificate, sign on a
+  machine with the token instead.
+
+What's signed: every `.exe`, `.dll` and `.node` in the app without a valid
+signature already (Microsoft-signed runtime files are left alone), then the user
+setup `.exe`. Not signed: the Inno Setup uninstaller (`unins000.exe`, generated
+inside the installer; signing it needs Inno's `SignTool` hook, which upstream
+wires to Microsoft's internal signer).
+
+Cutting a Windows release: Actions → *Release (Windows)* → *Run workflow*, pick
+the channel, with notes. Afterwards `curl -s https://celiador.ai/api/releases/latest/win32-x64-user/stable | jq .`
+should show the build with `assetUrls.zip`.
+
+Follow-ups: a Windows row on celiador.ai/download (`Cliefden/celiador`, web);
+stamping `resources/win32/code.ico` for dev/test; system setup and `-archive`
+feeds if anyone needs them; signing the uninstaller.

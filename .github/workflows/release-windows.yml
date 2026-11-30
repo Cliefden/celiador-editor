@@ -1,0 +1,437 @@
+# Build, sign and publish the Windows app — the Windows counterpart of
+# release-macos.yml / release-linux.yml. One run = one published build per
+# architecture. Two triggers (CHANNELS.md):
+#   - manual (workflow_dispatch): any channel; the only way to release prod;
+#   - a train tag in Cliefden/celiador (repository_dispatch "celiador-release",
+#     the same event release-macos.yml answers): a test build from main.
+# No nightly dev build, unlike macOS: this builds on a hosted Windows runner,
+# whose minutes bill at 2x (about 3 billed hours a night). Start a dev build by hand.
+#
+# Three jobs, like Linux: the build runs on a hosted Windows runner (Inno Setup
+# and signtool are Windows-only) and publishing runs on the self-hosted Mac,
+# which is the machine that holds ssh access to the box. The packages cross over
+# as a short-lived workflow artifact (1 day — the account's artifact storage is small).
+#
+# Authenticode signing happens in the build job and is optional (docs/RELEASING.md
+# § Windows): Azure Artifact Signing (formerly Trusted Signing) when its secrets
+# are set, else a .pfx certificate file when that secret is set, else unsigned
+# with a notice. A prod publish refuses an unsigned build unless allow_unsigned is on.
+
+name: Release (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Release notes (markdown) shown on celiador.ai/releases
+        required: false
+        default: ""
+      publish:
+        description: Publish to the channel's environment (off = build only, upload as a workflow artifact)
+        type: boolean
+        default: true
+      channel:
+        description: Build channel (CHANNELS.md) — which app identity, daemon and update feed
+        type: choice
+        options: [prod, test, dev]
+        default: prod
+      arm64:
+        description: Also build arm64 (cross-compiled; a second full hosted Windows build, ~2x the cost)
+        type: boolean
+        default: false
+      allow_unsigned:
+        description: Allow publishing an unsigned prod build (SmartScreen warns on install)
+        type: boolean
+        default: false
+  repository_dispatch:
+    # client_payload: { "tag": "vX.Y.Z" } — the Cliefden/celiador train tag.
+    types: [celiador-release]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # Turns the trigger into channel / publish / notes / label / architectures,
+    # so the later jobs read needs.plan.outputs.* instead of inputs.* (empty for
+    # repository_dispatch). Same shape as release-macos.yml's plan job.
+    name: Plan
+    runs-on: ubuntu-24.04
+    # Automatic triggers only in the real repo (never in a fork).
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'Cliefden/celiador-editor'
+    timeout-minutes: 5
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
+      publish: ${{ steps.plan.outputs.publish }}
+      notes: ${{ steps.plan.outputs.notes }}
+      label: ${{ steps.plan.outputs.label }}
+      archs: ${{ steps.plan.outputs.archs }}
+      allow_unsigned: ${{ steps.plan.outputs.allow_unsigned }}
+    steps:
+      - name: Resolve channel, notes, label and architectures
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_CHANNEL: ${{ inputs.channel }}
+          IN_PUBLISH: ${{ inputs.publish }}
+          IN_NOTES: ${{ inputs.notes }}
+          IN_ARM64: ${{ inputs.arm64 }}
+          IN_ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+          # From another repo's payload: validated, and only ever handled via env.
+          TAG: ${{ github.event.client_payload.tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          short="${SHA:0:11}" label="" archs='["x64"]'
+          case "$EVENT" in
+            workflow_dispatch)
+              channel="${IN_CHANNEL:-prod}" publish="$IN_PUBLISH" notes="$IN_NOTES"
+              [ "$IN_ARM64" = true ] && archs='["x64","arm64"]'
+              allow_unsigned="$IN_ALLOW_UNSIGNED" ;;
+            repository_dispatch)
+              if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                echo "::error::client_payload.tag must be vX.Y.Z"
+                exit 1
+              fi
+              channel=test publish=true label="$TAG" allow_unsigned=true
+              notes="Test build for the Celiador $TAG train (editor $short)." ;;
+            *)
+              echo "::error::unexpected trigger $EVENT"
+              exit 1 ;;
+          esac
+          # Only prod insists on a signature; test and dev may ship unsigned.
+          [ "$channel" != prod ] && allow_unsigned=true
+          echo "$EVENT → channel $channel, publish $publish, label ${label:-<default>}, archs $archs, allow_unsigned $allow_unsigned"
+          {
+            echo "channel=$channel"
+            echo "publish=$publish"
+            echo "label=$label"
+            echo "archs=$archs"
+            echo "allow_unsigned=$allow_unsigned"
+            echo "notes<<CELIADOR_NOTES_EOF"
+            echo "$notes"
+            echo "CELIADOR_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: plan
+    # Same image as celiador-build.yml's Windows job (VS 2022 build tools for node-gyp).
+    runs-on: windows-2022
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.plan.outputs.archs) }}
+    env:
+      NPM_ARCH: ${{ matrix.arch }}
+      VSCODE_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          # Full history: the build number is the commit count (build/gulpfile.vscode.ts);
+          # the release script refuses a build stamped from a shallow checkout.
+          fetch-depth: 0
+
+      - name: Choose the signing method
+        # Decided up front so a half-configured secret set fails in seconds, not
+        # after the build. Secrets can't appear in `if:`, so the method is an output.
+        #   Azure Artifact Signing (recommended): CELIADOR_AZURE_TENANT_ID,
+        #     CELIADOR_AZURE_CLIENT_ID, CELIADOR_AZURE_CLIENT_SECRET,
+        #     CELIADOR_TRUSTED_SIGNING_ENDPOINT, CELIADOR_TRUSTED_SIGNING_ACCOUNT,
+        #     CELIADOR_TRUSTED_SIGNING_PROFILE
+        #   Certificate file: CELIADOR_WIN_CERT_PFX (base64 .pfx), CELIADOR_WIN_CERT_PASSWORD
+        id: signing
+        shell: bash
+        env:
+          AZ_TENANT: ${{ secrets.CELIADOR_AZURE_TENANT_ID }}
+          AZ_CLIENT: ${{ secrets.CELIADOR_AZURE_CLIENT_ID }}
+          AZ_SECRET: ${{ secrets.CELIADOR_AZURE_CLIENT_SECRET }}
+          TS_ENDPOINT: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ENDPOINT }}
+          TS_ACCOUNT: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ACCOUNT }}
+          TS_PROFILE: ${{ secrets.CELIADOR_TRUSTED_SIGNING_PROFILE }}
+          PFX: ${{ secrets.CELIADOR_WIN_CERT_PFX }}
+          PFX_PASSWORD: ${{ secrets.CELIADOR_WIN_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ts=0; for v in "$AZ_TENANT" "$AZ_CLIENT" "$AZ_SECRET" "$TS_ENDPOINT" "$TS_ACCOUNT" "$TS_PROFILE"; do [ -n "$v" ] && ts=$((ts + 1)); done
+          if [ "$ts" = 6 ]; then
+            method=trusted
+          elif [ "$ts" != 0 ]; then
+            echo "::error::Only $ts of the 6 Azure Artifact Signing secrets are set (docs/RELEASING.md § Windows)."
+            exit 1
+          elif [ -n "$PFX" ]; then
+            [ -n "$PFX_PASSWORD" ] || { echo "::error::CELIADOR_WIN_CERT_PFX is set but CELIADOR_WIN_CERT_PASSWORD is not."; exit 1; }
+            method=pfx
+          else
+            method=none
+            echo "::notice::No Windows signing secrets set; building unsigned (SmartScreen will warn on install). See docs/RELEASING.md § Windows."
+          fi
+          echo "Signing: $method"
+          echo "method=$method" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Restore pnpm store cache
+        id: cache-pnpm-store
+        uses: ./.github/actions/restore-pnpm-store
+        with:
+          key-prefix: celiador-pnpm-store-windows
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          . build/azure-pipelines/win32/exec.ps1
+          $ErrorActionPreference = "Stop"
+
+          # Patch Electron/v8 headers before native modules compile.
+          exec { node build/npm/preinstall.ts }
+
+          for ($i = 1; $i -le 5; $i++) {
+            try {
+              exec { pnpm install --frozen-lockfile }
+              break
+            }
+            catch {
+              if ($i -eq 5) { Write-Error "pnpm install failed after 5 attempts"; throw }
+              Write-Host "pnpm install failed attempt $i, retrying..."
+              Start-Sleep -Seconds 2
+            }
+          }
+        env:
+          npm_config_arch: ${{ env.NPM_ARCH }}
+          npm_config_foreground_scripts: "true"
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+      - name: Save pnpm store cache
+        # Only the x64 leg saves: both legs share the key, and the store is the same.
+        if: steps.cache-pnpm-store.outputs.cache-hit != 'true' && matrix.arch == 'x64'
+        uses: ./.github/actions/save-pnpm-store
+
+      - name: Download built-in extensions
+        run: node build/lib/builtInExtensions.ts
+
+      - name: Select channel
+        # Overlays product.json for test/dev (app identity, Inno Setup AppIds,
+        # daemon, update feed); prod keeps the committed file. The icon stamp is
+        # macOS-only, so channel.sh skips it here. A train-triggered test build is
+        # labelled with the train tag (only used by the stamp today).
+        shell: bash
+        env:
+          CHANNEL: ${{ needs.plan.outputs.channel }}
+          LABEL: ${{ needs.plan.outputs.label }}
+        run: build/celiador/channel.sh "$CHANNEL" ${LABEL:+"$LABEL"}
+
+      - name: Build app
+        run: pnpm run gulp vscode-win32-${{ env.VSCODE_ARCH }}-min
+
+      - name: Verify the AI extension actually compiled
+        shell: bash
+        run: |
+          EXT="../VSCode-win32-${VSCODE_ARCH}/resources/app/extensions/celiador-ai/out/extension.js"
+          test -f "$EXT" || { echo "::error::celiador-ai has no compiled entry point at $EXT"; exit 1; }
+
+      - name: Assert no proprietary Copilot code shipped
+        shell: bash
+        run: |
+          APPDIR="../VSCode-win32-${VSCODE_ARCH}/resources/app/node_modules"
+          for pkg in @github/copilot @github/copilot-sdk @vscode/copilot-api; do
+            if [ -d "$APPDIR/$pkg" ]; then
+              echo "::error::$pkg was packaged into the app"; exit 1
+            fi
+          done
+          echo "No proprietary Copilot packages in the bundle."
+
+      - name: Add the Inno updater
+        # tools/inno_updater.exe (re-iconed by rcedit, so it is signed below with the rest).
+        run: pnpm run gulp vscode-win32-${{ env.VSCODE_ARCH }}-inno-updater
+
+      - name: List the app's binaries to sign
+        if: steps.signing.outputs.method != 'none'
+        id: app-files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $App = (Resolve-Path "..\VSCode-win32-$env:VSCODE_ARCH").Path
+          $Parent = Split-Path -Parent $App
+          # Beside the app folder, never inside it: the folder is what ships.
+          $Catalog = Join-Path $Parent "celiador-sign-app.txt"
+          # Every PE file without a valid signature already (vcruntime140.dll and a
+          # few Electron files arrive signed by Microsoft; leave those alone).
+          $Files = @(Get-ChildItem -Path $App -Recurse -File -Include *.exe, *.dll, *.node |
+            Where-Object { (Get-AuthenticodeSignature -FilePath $_.FullName).Status -ne 'Valid' })
+          $Files | ForEach-Object { $_.FullName.Substring($Parent.Length + 1) } | Set-Content -Encoding utf8 $Catalog
+          Write-Host "$($Files.Count) file(s) to sign:"
+          Get-Content $Catalog
+          "catalog=$Catalog" >> $env:GITHUB_OUTPUT
+
+      - name: Sign the app (Azure Artifact Signing)
+        if: steps.signing.outputs.method == 'trusted'
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.CELIADOR_AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.CELIADOR_AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.CELIADOR_AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.CELIADOR_TRUSTED_SIGNING_PROFILE }}
+          files-catalog: ${{ steps.app-files.outputs.catalog }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Celiador
+
+      - name: Sign the app (certificate file)
+        if: steps.signing.outputs.method == 'pfx'
+        shell: pwsh
+        env:
+          CELIADOR_WIN_CERT_PFX: ${{ secrets.CELIADOR_WIN_CERT_PFX }}
+          CELIADOR_WIN_CERT_PASSWORD: ${{ secrets.CELIADOR_WIN_CERT_PASSWORD }}
+        run: build/celiador/sign-windows.ps1 -Catalog "${{ steps.app-files.outputs.catalog }}"
+
+      - name: Build the user setup
+        # Inno Setup (ISCC.exe from the `innosetup` npm package) packs the signed app.
+        # No --sign: that flag routes through Microsoft's internal ESRP signer
+        # (build/azure-pipelines/common/sign-win32.ts); the installer is signed below.
+        run: pnpm run gulp vscode-win32-${{ env.VSCODE_ARCH }}-user-setup
+
+      - name: List the installer to sign
+        if: steps.signing.outputs.method != 'none'
+        id: setup-files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Dir = (Resolve-Path ".build\win32-$env:VSCODE_ARCH\user-setup").Path
+          $Catalog = Join-Path $Dir "celiador-sign-setup.txt"
+          Set-Content -Encoding utf8 $Catalog "VSCodeSetup.exe"
+          "catalog=$Catalog" >> $env:GITHUB_OUTPUT
+
+      - name: Sign the installer (Azure Artifact Signing)
+        if: steps.signing.outputs.method == 'trusted'
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.CELIADOR_AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.CELIADOR_AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.CELIADOR_AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.CELIADOR_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.CELIADOR_TRUSTED_SIGNING_PROFILE }}
+          files-catalog: ${{ steps.setup-files.outputs.catalog }}
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Celiador Setup
+
+      - name: Sign the installer (certificate file)
+        if: steps.signing.outputs.method == 'pfx'
+        shell: pwsh
+        env:
+          CELIADOR_WIN_CERT_PFX: ${{ secrets.CELIADOR_WIN_CERT_PFX }}
+          CELIADOR_WIN_CERT_PASSWORD: ${{ secrets.CELIADOR_WIN_CERT_PASSWORD }}
+        run: build/celiador/sign-windows.ps1 -Catalog "${{ steps.setup-files.outputs.catalog }}" -Description "Celiador Setup"
+
+      - name: Verify signatures
+        if: steps.signing.outputs.method != 'none'
+        shell: pwsh
+        env:
+          APP_CATALOG: ${{ steps.app-files.outputs.catalog }}
+          SETUP_CATALOG: ${{ steps.setup-files.outputs.catalog }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bad = 0
+          foreach ($Catalog in @($env:APP_CATALOG, $env:SETUP_CATALOG)) {
+            $Base = Split-Path -Parent $Catalog
+            foreach ($Line in Get-Content $Catalog | Where-Object { $_.Trim() }) {
+              $Sig = Get-AuthenticodeSignature -FilePath (Join-Path $Base $Line.Trim())
+              if ($Sig.Status -ne 'Valid') { Write-Host "::error::$Line is not validly signed ($($Sig.Status))"; $bad++ }
+            }
+          }
+          if ($bad) { exit 1 }
+          Write-Host "All signatures valid."
+
+      - name: Collect packages
+        shell: pwsh
+        env:
+          SIGNING: ${{ steps.signing.outputs.method }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Version = node -p "require('./package.json').version"
+          $Arch = $env:VSCODE_ARCH
+          New-Item -ItemType Directory -Force .build\out | Out-Null
+          Copy-Item ".build\win32-$Arch\user-setup\VSCodeSetup.exe" ".build\out\Celiador-win32-$Arch-user-setup-$Version.exe"
+          # The app folder's contents at the zip root, as upstream's archive (7-Zip
+          # ships on the hosted image and is far faster than Compress-Archive).
+          7z a -tzip -mx=9 ".build\out\Celiador-win32-$Arch-$Version.zip" "..\VSCode-win32-$Arch\*"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The publish job refuses an unsigned prod build; this marker is how it knows.
+          if ($env:SIGNING -ne 'none') { Set-Content -Encoding utf8 .build\out\SIGNED $env:SIGNING }
+          Get-ChildItem .build\out
+
+      - name: Hand the packages to the publish job
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: celiador-windows-${{ matrix.arch }}-packages
+          path: .build/out/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    # Shared with release-macos.yml / release-linux.yml: all read, merge and
+    # rewrite the one published manifest, so two releases at once would drop
+    # each other's entry. Held by this job only (not the whole run), so the
+    # long hosted build doesn't keep a macOS release waiting.
+    concurrency:
+      group: celiador-release-manifest
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: build/celiador
+          # Its own directory, as in release-linux.yml: a sparse checkout is a
+          # blob:none partial clone, which must not touch the macOS release's clone.
+          path: windows-publish
+
+      - name: Fetch the packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: celiador-windows-*-packages
+          path: ${{ runner.temp }}/windows-packages
+
+      - name: Release
+        env:
+          NOTES: ${{ needs.plan.outputs.notes }}
+          ARCHS: ${{ needs.plan.outputs.archs }}
+          ALLOW_UNSIGNED: ${{ needs.plan.outputs.allow_unsigned }}
+        run: |
+          set -e
+          # One architecture at a time: each run merges into the manifest the
+          # previous one just published.
+          for ARCH in $(node -p 'JSON.parse(process.env.ARCHS).join(" ")'); do
+            ARGS=(--arch "$ARCH" --packages "$RUNNER_TEMP/windows-packages/celiador-windows-$ARCH-packages"
+                  --out "$RUNNER_TEMP/celiador-release-windows" --publish)
+            [ -n "$NOTES" ] && ARGS+=(--notes "$NOTES")
+            [ "$ALLOW_UNSIGNED" = true ] || ARGS+=(--require-signed)
+            windows-publish/build/celiador/release-windows.sh "${ARGS[@]}"
+          done
+
+      - name: Keep the manifest entries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: celiador-windows-release-manifest
+          path: ${{ runner.temp }}/celiador-release-windows/*.json
+          retention-days: 14

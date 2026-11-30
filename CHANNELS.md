@@ -23,7 +23,21 @@ build/celiador/channel.sh prod        # restore before committing anything
 | **dev** | Celiador Dev | celiador-dev | .celiador-dev | ai.celiador.editor.dev | celiador-dev | `https://dev.celiador.ai` | insider | nightly from `main` (skipped when unchanged), or manual |
 
 All three run `.github/workflows/release-macos.yml`; how the automatic triggers
-work is in `docs/RELEASING.md` § Channels.
+work is in `docs/RELEASING.md` § Channels. `.github/workflows/release-windows.yml`
+takes the same channel input and answers the same train-tag dispatch (test), but
+has no nightly dev build (hosted Windows minutes bill at 2x); `release-linux.yml`
+publishes prod only.
+
+On Windows a channel is also its own installed app: each overlay carries its own
+Inno Setup AppIds (`win32x64AppId`, `win32x64UserAppId` and the arm64 pair), plus
+`win32DirName`, `win32RegValueName`, `win32MutexName` and `win32AppUserModelId`, so
+Celiador Dev / Test install beside Celiador instead of upgrading it. **An AppId
+must never change once a build with it has been installed anywhere**: Inno Setup
+finds the existing install (and its uninstaller) by AppId, so a changed one
+installs a second copy that the old one's updates never reach. The prod AppIds
+are the committed `product.json` ones; the dev/test ones live in
+`build/celiador/product.<channel>.json`. Off macOS, `channel.sh` skips the icon
+stamp (the Windows `resources/win32/code.ico` is not stamped yet).
 
 `celiadorDaemonUrl` is read in three places, so one value switches the whole client:
 - the `celiador-ai` extension (`resolveDaemonUrl()` — the `celiador.daemonUrl` setting

@@ -58,7 +58,15 @@ On first launch, approve the "Celiador Safe Storage" keychain prompt once ("Alwa
 
 Pushing a `v*` tag (e.g. `v0.1.0`) also attaches everything to a **draft** GitHub release.
 
-macOS signing: add the repository secrets `MACOS_CERTIFICATE` (base64 of a `.p12` export), `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` to sign with your named identity. Without them the app is signed ad-hoc, and downloaded copies need `xattr -dr com.apple.quarantine Celiador.app` before first launch. Windows builds are unsigned, so SmartScreen warns on install.
+Signed, published releases (what celiador.ai and the built-in updater serve) come from separate workflows, one per platform; [`docs/RELEASING.md`](docs/RELEASING.md) has the details and [`CHANNELS.md`](CHANNELS.md) the dev/test/prod channels:
+
+| Platform | Workflow | Runner | Published |
+|----------|----------|--------|-----------|
+| macOS arm64 | [`release-macos.yml`](.github/workflows/release-macos.yml) | self-hosted Mac | notarized `.dmg` + update `.zip` |
+| Linux x64 | [`release-linux.yml`](.github/workflows/release-linux.yml) | `ubuntu-24.04`, published from the Mac | `.tar.gz`, `.deb`, `.rpm` (unsigned) |
+| Windows x64 (+ arm64 on request) | [`release-windows.yml`](.github/workflows/release-windows.yml) | `windows-2022`, published from the Mac | user setup `.exe` (the in-place update payload) + `.zip`, Authenticode-signed when the signing secrets are set |
+
+macOS signing: add the repository secrets `MACOS_CERTIFICATE` (base64 of a `.p12` export), `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` to sign with your named identity. Without them the app is signed ad-hoc, and downloaded copies need `xattr -dr com.apple.quarantine Celiador.app` before first launch. Windows builds from this workflow are unsigned, so SmartScreen warns on install; `release-windows.yml` signs (docs/RELEASING.md § Windows).
 
 ## Layout
 

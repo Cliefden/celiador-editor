@@ -12,7 +12,8 @@
 # polls. The overlays are shallow (top-level keys) and `celiadorChannel` names
 # the channel so the release script publishes to the matching environment.
 # The icon banner (build/celiador/icon-banner.swift, as Celindor's TestFlight
-# icons) makes a dev or test build recognisable in the Dock. The committed
+# icons) makes a dev or test build recognisable in the Dock (macOS only: off a
+# Mac the stamp is skipped and only product.json changes). The committed
 # product.json and resources/darwin/code.icns are always prod; never commit an
 # overlaid or stamped one.
 set -euo pipefail
@@ -54,8 +55,14 @@ case "$CHANNEL" in
       LABEL="$(git -C "$ROOT" describe --tags --exact-match 2>/dev/null || git -C "$ROOT" rev-parse --short HEAD)"
     fi
     if [[ "$CHANNEL" == dev ]]; then colour="#c62828"; else colour="#2e7d32"; fi
-    stamp_icon "$colour" "$LABEL"
-    echo "icon: $LABEL on $colour"
+    if command -v iconutil >/dev/null && command -v swift >/dev/null; then
+      stamp_icon "$colour" "$LABEL"
+      echo "icon: $LABEL on $colour"
+    else
+      # Off macOS (the Windows release job): the .icns is unused there, and the
+      # Windows icon (resources/win32/code.ico) is not stamped yet.
+      echo "icon: not stamped (no iconutil/swift on this machine)"
+    fi
     ;;
   *)
     echo "usage: $0 <dev|test|prod> [label]" >&2
