@@ -23,6 +23,8 @@ import { IWorkbenchAssignmentService } from '../../../../../workbench/services/a
 import { IChatService } from '../../../../../workbench/contrib/chat/common/chatService/chatService.js';
 import { IVoicePlaybackService } from '../../../../../workbench/contrib/chat/common/voicePlaybackService.js';
 import { workbenchInstantiationService } from '../../../../../workbench/test/browser/workbenchTestServices.js';
+import { IProductService } from '../../../../../platform/product/common/productService.js'; // Celiador
+import { TestProductService } from '../../../../../workbench/test/common/workbenchTestServices.js'; // Celiador
 import { IAgentHostFilterService } from '../../../../../workbench/contrib/sessions/common/agentHostFilter.js';
 import { ICustomViewService } from '../../../../../workbench/contrib/sessions/browser/customView.js';
 import { ISessionAttentionService } from '../../../../../workbench/contrib/sessions/common/sessionAttentionService.js';
@@ -344,6 +346,9 @@ type ConfigureListHarness = (instantiationService: TestInstantiationService) => 
 export function createListHarness(disposables: Pick<DisposableStore, 'add'>, sessions: ISession[], optionsOrConfigure: IListHarnessOptions | ConfigureListHarness = {}): IListHarness {
 	const store = disposables.add(new DisposableStore());
 	const instantiationService = workbenchInstantiationService(undefined, store);
+	// Celiador: Celiador's product.json has quality 'stable', which switches session workspaces off; these
+	// tests assume an OSS/Insiders product, as upstream's does (the tests about 'stable' stub it themselves).
+	instantiationService.stub(IProductService, { ...TestProductService, quality: undefined });
 	// Created on first use, from the session providers stubbed by then
 	instantiationService.set(ISessionAgentMergeService, new SyncDescriptor(SessionAgentMergeService) as unknown as ISessionAgentMergeService);
 	const managementService = new TestSessionsManagementService(sessions);
