@@ -156,6 +156,11 @@ export class SessionStorageIdentity {
 		return this._chatRuntime.has(chat);
 	}
 
+	/** Celiador: the chat recorded for a storage spelling, if any (see `recordedDefaultChat`). */
+	chatForStorage(storage: string): string | undefined {
+		return this._chatStorage.get(storage)?.runtime;
+	}
+
 	toStorage(resource: string): string {
 		return this._chatRuntime.get(resource)?.storage ?? this._map(resource, this._runtime, 'storage');
 	}

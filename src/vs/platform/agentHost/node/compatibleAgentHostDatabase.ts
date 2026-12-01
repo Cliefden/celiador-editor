@@ -74,6 +74,17 @@ export class CompatibleAgentHostDatabase extends Disposable implements IAgentHos
 		write.finally(() => this._pendingChatRecords.delete(write));
 	}
 
+	/**
+	 * Celiador: the default chat already recorded for `session`, so that creating the
+	 * session again (a retry after the first attempt failed, e.g. on "Authentication
+	 * is required") reuses it instead of minting a chat whose storage slot is taken
+	 * ("Conflicting chat storage identity").
+	 */
+	recordedDefaultChat(session: string, generation: string | undefined): string | undefined {
+		const storageSession = this.identity.getSessionStorage(session);
+		return storageSession === undefined ? undefined : this.identity.chatForStorage(storedChatUri(storageSession, '', { kind: 'default', generation }));
+	}
+
 	readChatAgentProviders(): Promise<ReadonlyMap<string, string>> {
 		return this.raw.readChatAgentProviders();
 	}

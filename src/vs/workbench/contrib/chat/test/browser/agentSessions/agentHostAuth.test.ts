@@ -11,7 +11,7 @@ import { Event } from '../../../../../../base/common/event.js';
 import { DisposableStore } from '../../../../../../base/common/lifecycle.js';
 import { isObject } from '../../../../../../base/common/types.js';
 import { URI } from '../../../../../../base/common/uri.js';
-import { type ProtectedResourceMetadata } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
+import { ModelSourceStatus, type ModelSource, type ProtectedResourceMetadata } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import { AuthenticateTargetKind, type McpServerAuthenticateTarget } from '../../../../../../platform/agentHost/common/state/sessionProtocol.js';
 import { AuthRequiredReason } from '../../../../../../platform/agentHost/common/state/sessionActions.js';
 import type { IAgentConnection } from '../../../../../../platform/agentHost/common/agentService.js';
@@ -2386,6 +2386,20 @@ suite('modelRequiresAgentAuthentication', () => {
 			noProtectedResource: false,
 		});
 	});
+
+	test('bypasses it for a registered model source\'s model, but not for a model of the agent\'s own source', () => {
+		const sources: ModelSource[] = [
+			{ id: 'registered', provider: 'copilotcli', displayName: 'Mine', registration: { format: 'example.test/source@1', definition: {} }, state: { kind: ModelSourceStatus.Ready } },
+			// The agent's own sources have no registration.
+			{ id: 'built-in', provider: 'copilotcli', displayName: 'Copilot', state: { kind: ModelSourceStatus.Ready } },
+		];
+		const withSources = { ...agent, provider: 'copilotcli', models: [{ id: 'mine', modelSourceId: 'registered' }, { id: 'own', modelSourceId: 'built-in' }] } as AgentInfo;
+
+		assert.deepStrictEqual({
+			registered: modelRequiresAgentAuthentication(withSources, { id: 'mine' }, sources),
+			builtIn: modelRequiresAgentAuthentication(withSources, { id: 'own' }, sources),
+		}, { registered: false, builtIn: true });
+	});
 });
 
 suite('authenticateProtectedResources', () => {
@@ -2480,6 +2494,30 @@ suite('authenticateProtectedResources', () => {
 			assert.deepStrictEqual({ requests, prompts: commands.calls.length }, { requests: [], prompts: 0 });
 		});
 	}
+
+	test('Celiador: forwards the optional daemon resource from the Celiador sign-in while GitHub is the default account', async () => {
+		const celiador: AuthenticationSession = { id: 'celiador-session', account: { id: 'user', label: 'User' }, accessToken: 'daemon-token', scopes: [] };
+		const authentication = createMockAuthService({
+			getOrActivateProviderIdForServer: async () => 'celiador',
+			getSessions: async provider => provider === 'celiador' ? [celiador] : [],
+		});
+		const commands = new TestCommandService();
+		const instantiation = createAuthInstantiationService(disposables, authentication, commands);
+		instantiation.stub(IDefaultAccountService, {
+			currentDefaultAccount: {
+				sessionId: 'github-session', accountName: 'User', enterprise: false,
+				authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
+			},
+		});
+		const requests: IAgentHostAuthenticateRequest[] = [];
+		await instantiation.invokeFunction(authenticateProtectedResources, [new class extends mock<AgentInfo>() {
+			override readonly protectedResources = [{ resource: 'https://celiador.ai/api/anthropic', resource_name: 'Celiador', authorization_servers: ['https://celiador.ai'], scopes_supported: [], required: false }];
+		}()], {
+			logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(),
+			authenticate: async request => { requests.push(request); },
+		});
+		assert.deepStrictEqual({ forwarded: requests.map(request => [request.resource, request.token]), prompts: commands.calls.length }, { forwarded: [['https://celiador.ai/api/anthropic', 'daemon-token']], prompts: 0 });
+	});
 
 	for (const requirement of [
 		{ resource: 'https://graph.microsoft.com', scopes_supported: ['User.Read'] },

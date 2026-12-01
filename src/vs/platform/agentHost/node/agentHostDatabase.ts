@@ -424,6 +424,8 @@ export interface IAgentHostDatabase extends IDisposable, IAgentHostSessionStateD
 	 * storage identity record gets one.
 	 */
 	recordChatStorageIdentity(session: string, chat: string, role: ChatStorageRole): void;
+	/** Celiador: the default chat already recorded for `session`, if any; see `CompatibleAgentHostDatabase`. */
+	recordedDefaultChat?(session: string, generation: string | undefined): string | undefined;
 	/**
 	 * The agents of chats whose agent differs from their session's, keyed by chat URI. Kept in `metadata` under
 	 * `chatAgentProvider:<chat>`, outside every validated catalog payload, so older builds never see them.
