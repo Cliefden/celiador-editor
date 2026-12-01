@@ -124,6 +124,20 @@ const REFUSAL_ERROR_TYPES = new Map<number, Anthropic.ErrorType>([
  * the older `{ error: "<sentence>" }` shape; anything else (an envelope already,
  * or not JSON) is returned unchanged. Exported for tests.
  */
+/** Celiador: `model=… stream=…` of a Messages API request body, for trace logs (never its content). */
+function describeMessagesRequest(body: string | undefined): string {
+	try {
+		const parsed: unknown = body ? JSON.parse(body) : undefined;
+		if (parsed && typeof parsed === 'object') {
+			const { model, stream } = parsed as { readonly model?: unknown; readonly stream?: unknown };
+			return `model=${String(model)} stream=${String(stream)}`;
+		}
+	} catch {
+		// Not JSON: nothing to describe.
+	}
+	return '';
+}
+
 export function normalizeDaemonRefusal(status: number, body: string): string {
 	const type = REFUSAL_ERROR_TYPES.get(status);
 	if (!type) {
@@ -265,6 +279,8 @@ export class CeliadorDaemonProxyService extends LoopbackProxyServer<ICeliadorDae
 				return;
 			}
 
+			// Celiador: the daemon's answer, with the request's model and whether it asked for a stream.
+			this._logService.trace(`[${PROXY_USER_FACING_NAME}] ${method} ${url.pathname} -> ${upstream.status} ${upstream.headers.get('content-type') ?? ''} ${describeMessagesRequest(body)}`);
 			const outHeaders: Record<string, string> = {};
 			upstream.headers.forEach((value, name) => {
 				if (!DROPPED_HEADERS.has(name)) {
