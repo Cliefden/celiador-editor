@@ -33942,6 +33942,30 @@ suite('AgentService (node dispatcher)', () => {
 			assert.strictEqual(scheduled > 0, true);
 		});
 
+		test('Celiador: creating a session again after its first creation failed reuses its recorded default chat', async () => {
+			// The renderer retries creation with the same session after e.g. "Authentication is required";
+			// the failed attempt already recorded its default chat's storage identity.
+			const orchestrator = disposables.add(new CompatibleAgentHostDatabase(':memory:'));
+			await orchestrator.initialize();
+			const { svc, agent } = await createScratchService(undefined, orchestrator, 'copilotcli');
+			const session = AgentSession.uri('ahp-session', generateUuid());
+			const createChat = agent.chats.createChat;
+			const chats: string[] = [];
+			let fail = true;
+			agent.chats.createChat = async (chat, context, options) => {
+				chats.push(chat.toString());
+				if (fail) {
+					fail = false;
+					throw new Error('Authentication is required');
+				}
+				return createChat(chat, context, options);
+			};
+			const first = await svc.createSession({ legacyChatUris: false, provider: 'copilotcli', session }).then(() => 'created', (error: Error) => error.message);
+			const second = await svc.createSession({ legacyChatUris: false, provider: 'copilotcli', session }).then(created => created.toString(), (error: Error) => error.message);
+
+			assert.deepStrictEqual({ first, second, sameChat: chats.length === 2 && chats[0] === chats[1] }, { first: 'Authentication is required', second: session.toString(), sameChat: true });
+		});
+
 		suite('deleted chats whose catalog row names them in their storage spelling', () => {
 
 			async function createStorageSpellingService() {

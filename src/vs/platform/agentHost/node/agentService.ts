@@ -10897,7 +10897,9 @@ export class AgentService extends Disposable implements IAgentService {
 			await this._orchestratorDatabase.prepareSessionStorage?.(session.toString(), provider.id);
 			const providerConfig = config ? this._toProviderConfig(config) : undefined;
 			const generation = await this._sessionRegistry.isSuppressed(session) ? generateUuid() : undefined;
-			const defaultChatUri = URI.parse(mintDefaultChatUri(this._creatorUsesLegacyChatUris(config) ? 'shaped' : 'opaque', session.toString(), generation));
+			// Celiador: a retry of a creation that failed after recording its default chat reuses that chat.
+			const defaultChatUri = URI.parse(this._orchestratorDatabase.recordedDefaultChat?.(session.toString(), generation)
+				?? mintDefaultChatUri(this._creatorUsesLegacyChatUris(config) ? 'shaped' : 'opaque', session.toString(), generation));
 			this._orchestratorDatabase.recordChatStorageIdentity(session.toString(), defaultChatUri.toString(), { kind: 'default', generation });
 			if (config?.credentials) {
 				this._authService.bindSessionCredentials(session.toString(), config.credentials, defaultChatUri.toString());
