@@ -1059,6 +1059,9 @@ export async function authenticateProtectedResource(
 	return authenticateProtectedResourceWithServices(accessor.get(IAuthenticationService), accessor.get(IDefaultAccountService), accessor.get(ILogService), resource, resolveAuthenticationOptions(accessor, options));
 }
 
+/** Celiador: the id of the Celiador authentication provider (the celiador-ai extension's sign-in). */
+const CELIADOR_AUTH_PROVIDER_ID = 'celiador';
+
 async function authenticateProtectedResourceWithServices(
 	authenticationService: IAuthenticationService,
 	defaultAccountService: IDefaultAccountService,
@@ -1083,7 +1086,11 @@ async function authenticateProtectedResourceWithServices(
 		logAuthenticationSessionResolution(logService, options.logPrefix, resource.resource, resolution);
 		return false;
 	}
-	if (resource.required === false && !await isGrantedByDefaultSignIn(authenticationService, defaultAccountService, logService, resource, resolution, options)) {
+	// Celiador: the daemon resource is optional (a signed-out window stays usable), but the
+	// user's Celiador sign-in is the consent for it. It is never the default account (GitHub),
+	// so the default-sign-in check below would defer it until the first send fails.
+	const isCeliadorSignIn = resolution.providerId === CELIADOR_AUTH_PROVIDER_ID;
+	if (resource.required === false && !isCeliadorSignIn && !await isGrantedByDefaultSignIn(authenticationService, defaultAccountService, logService, resource, resolution, options)) {
 		return false;
 	}
 

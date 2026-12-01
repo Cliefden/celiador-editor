@@ -2495,6 +2495,30 @@ suite('authenticateProtectedResources', () => {
 		});
 	}
 
+	test('Celiador: forwards the optional daemon resource from the Celiador sign-in while GitHub is the default account', async () => {
+		const celiador: AuthenticationSession = { id: 'celiador-session', account: { id: 'user', label: 'User' }, accessToken: 'daemon-token', scopes: [] };
+		const authentication = createMockAuthService({
+			getOrActivateProviderIdForServer: async () => 'celiador',
+			getSessions: async provider => provider === 'celiador' ? [celiador] : [],
+		});
+		const commands = new TestCommandService();
+		const instantiation = createAuthInstantiationService(disposables, authentication, commands);
+		instantiation.stub(IDefaultAccountService, {
+			currentDefaultAccount: {
+				sessionId: 'github-session', accountName: 'User', enterprise: false,
+				authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
+			},
+		});
+		const requests: IAgentHostAuthenticateRequest[] = [];
+		await instantiation.invokeFunction(authenticateProtectedResources, [new class extends mock<AgentInfo>() {
+			override readonly protectedResources = [{ resource: 'https://celiador.ai/api/anthropic', resource_name: 'Celiador', authorization_servers: ['https://celiador.ai'], scopes_supported: [], required: false }];
+		}()], {
+			logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(),
+			authenticate: async request => { requests.push(request); },
+		});
+		assert.deepStrictEqual({ forwarded: requests.map(request => [request.resource, request.token]), prompts: commands.calls.length }, { forwarded: [['https://celiador.ai/api/anthropic', 'daemon-token']], prompts: 0 });
+	});
+
 	for (const requirement of [
 		{ resource: 'https://graph.microsoft.com', scopes_supported: ['User.Read'] },
 		{ resource: 'https://df.loki.delve.office.com/api/v1/llmapi', scopes_supported: ['42c8f7bd-c7a8-4ba9-bc1c-91edfb716247/.default'] },
