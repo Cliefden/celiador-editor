@@ -286,6 +286,25 @@ suite('ChatListRenderer', () => {
 				assert.deepStrictEqual(cases.map(content => getFinalResponseStartIndex(content, true)), [4, 3, 3, 1]);
 			});
 
+			test('completed response folding keeps an answer before a single file-edit tool and its edit pill', async () => {
+				// Celiador (#144): agent host edits follow the tool call with an externalEdit pill.
+				const tool = new ChatToolInvocation(
+					{ invocationMessage: 'Edit notes.md' },
+					{ id: 'test_tool', displayName: 'Test Tool', modelDescription: 'Test tool', source: ToolDataSource.Internal },
+					'edit', undefined, {},
+				);
+				await tool.didExecuteTool(undefined);
+				const references = { kind: 'references', references: [] } as const;
+				const answer = { kind: 'markdownContent', content: new MarkdownString('notes.md is a scratch folder.') } as const;
+				const pill = { kind: 'externalEdit', uri: URI.file('/workspace/notes.md'), editKind: 'edit', diff: { added: 1, removed: 0 } } as const satisfies IChatRendererContent;
+				const thinking = { kind: 'thinking', value: '' } as const;
+				const summary = { kind: 'markdownContent', content: new MarkdownString('Done.') } as const;
+				assert.deepStrictEqual([
+					getFinalResponseStartIndex([references, answer, tool, pill, thinking, summary], true),
+					getFinalResponseStartIndex([references, answer, tool, pill, tool, pill, summary], true),
+				], [1, 6]);
+			});
+
 			test('preserves the single-tool answer boundary when session outcomes move', async () => {
 				const outcome = new ChatToolInvocation(
 					{ invocationMessage: 'Created session', toolSpecificData: { kind: 'sessionCreated', openLink: 'agent-host-session://local/created', label: 'Created session' } },
