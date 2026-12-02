@@ -85,7 +85,8 @@ export class CeliadorAuthProvider implements vscode.AuthenticationProvider, vsco
 	async createSession(_scopes: readonly string[]): Promise<vscode.AuthenticationSession> {
 		if (!(await this.auth.isSignedIn())) {
 			await vscode.commands.executeCommand('celiador.signIn');
-			await this._waitForSignIn(120_000);
+			// Long enough to fetch an emailed code or finish GitHub in the browser.
+			await this._waitForSignIn(10 * 60_000);
 		}
 		const sessions = await this.getSessions(_scopes);
 		if (sessions.length === 0) {

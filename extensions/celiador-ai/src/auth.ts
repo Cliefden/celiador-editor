@@ -50,9 +50,9 @@ interface PkceState {
  */
 export type SignInMethods = Partial<contract.SignInMethods>;
 
-/** A GoTrue error answer, with its HTTP status. */
+/** A GoTrue error answer, with its HTTP status and (newer GoTrue) machine-readable code. */
 class GoTrueError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -174,7 +174,11 @@ export class Auth implements vscode.Disposable {
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new GoTrueError(data?.error_description || data?.msg || data?.error || `HTTP ${res.status}`, res.status);
+      throw new GoTrueError(
+        data?.error_description || data?.msg || data?.message || data?.error || `HTTP ${res.status}`,
+        res.status,
+        typeof data?.error_code === 'string' ? data.error_code : undefined,
+      );
     }
     return data;
   }
@@ -224,25 +228,27 @@ export class Auth implements vscode.Disposable {
     return false; // confirmation email sent; user must confirm
   }
 
-  async sendMagicLink(email: string): Promise<void> {
-    const { base, anonKey } = await this.supa();
+  /**
+   * Email a one-time sign-in code. The same email carries a magic link; the PKCE
+   * verifier stored here lets that link finish through {@link handleCallback},
+   * while the code works anywhere (e.g. the email read on a phone) through
+   * {@link verifyEmailCode}. The code only appears if the environment's GoTrue
+   * email template includes `{{ .Token }}`.
+   */
+  async sendEmailCode(email: string): Promise<void> {
     const { verifier, challenge } = await generatePkce();
     await this.storePkce(verifier);
-    const url = `${base}/auth/v1/otp?redirect_to=${encodeURIComponent(authRedirect())}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', apikey: anonKey, Authorization: `Bearer ${anonKey}` },
-      body: JSON.stringify({ 
-        email, 
-        create_user: true,
-        code_challenge: challenge,
-        code_challenge_method: 's256'
-      }),
+    await this.gotrue(`otp?redirect_to=${encodeURIComponent(authRedirect())}`, {
+      email,
+      create_user: true,
+      code_challenge: challenge,
+      code_challenge_method: 's256',
     });
-    if (!res.ok) {
-      const d: any = await res.json().catch(() => ({}));
-      throw new Error(d?.msg || d?.error_description || `HTTP ${res.status}`);
-    }
+  }
+
+  /** Finish an emailed-code sign-in. */
+  async verifyEmailCode(email: string, code: string): Promise<void> {
+    await this.store(this.toSession(await this.gotrue('verify', { type: 'email', email, token: code })));
   }
 
   async signInWithGitHub(): Promise<void> {
