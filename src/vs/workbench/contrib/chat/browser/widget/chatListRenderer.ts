@@ -321,7 +321,10 @@ export function getFinalResponseStartIndex(content: ReadonlyArray<IChatRendererC
 		const previous = content[gapStartIndex - 1];
 		if (previous.kind === 'toolInvocation' || previous.kind === 'toolInvocationSerialized') {
 			toolCount++;
-		} else if (previous.kind !== 'thinking') {
+		} else if (previous.kind !== 'thinking' && !(previous.kind === 'externalEdit' && !previous.subAgentInvocationId)) {
+			// Celiador: an agent host file edit follows its tool call with an `externalEdit` pill. The pill is that
+			// same tool's result, so it stays in the gap instead of ending it, which kept folding away the answer (#144).
+			// A subagent's edits belong to its own trace, so they still end the gap as before.
 			break;
 		}
 		gapStartIndex--;
