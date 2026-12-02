@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import { Auth } from './auth';
 import type { DaemonApi, Me } from './api';
 import { nonce as getNonce } from './agents/webview';
+import { attachSignInForm, SIGN_IN_CSS, SIGN_IN_MARKUP, SIGN_IN_SCRIPT } from './signInForm';
 
 /**
  * The Celiador welcome/account pane — always visible in the Celiador sidebar.
@@ -30,7 +31,6 @@ export class CeliadorWelcomeViewProvider implements vscode.WebviewViewProvider {
 
     webviewView.webview.onDidReceiveMessage((msg) => {
       switch (msg?.type) {
-        case 'signIn': void vscode.commands.executeCommand('celiador.signIn'); break;
         case 'openAgents': void this.openAgentsWindow(); break;
         case 'pastChats': void vscode.commands.executeCommand('celiador.pastChats'); break;
         case 'signOut': void vscode.commands.executeCommand('celiador.signOut'); break;
@@ -39,8 +39,13 @@ export class CeliadorWelcomeViewProvider implements vscode.WebviewViewProvider {
       }
     });
 
+    // Signed out, this pane IS the sign-in form; signing in re-renders it via onDidChange.
+    const form = attachSignInForm(webviewView.webview, this.auth);
     const sub = this.auth.onDidChange(() => void this.render());
-    webviewView.onDidDispose(() => sub.dispose());
+    webviewView.onDidDispose(() => {
+      sub.dispose();
+      form.dispose();
+    });
     webviewView.onDidChangeVisibility(() => {
       if (webviewView.visible) {void this.render();}
     });
@@ -122,15 +127,15 @@ export class CeliadorWelcomeViewProvider implements vscode.WebviewViewProvider {
   .links a:hover { text-decoration: underline; }
   .links .danger { color: var(--vscode-errorForeground); }
   .sep { color: var(--vscode-descriptionForeground); margin: 0 6px; }
+${SIGN_IN_CSS}
 </style>
 </head>
 <body>
   <div class="brand">Celiador</div>
 
   <div id="out" class="hidden">
-    <p>Your agents, your account. Sign in to unlock the Celiador <strong>Agents Window</strong> — your chats, history, and devices in sync, with no API key to manage.</p>
-    <button id="signin">Sign In to Celiador</button>
-    <div class="hint">New here? Sign-in also lets you create an account — it's free to start.</div>
+    ${SIGN_IN_MARKUP}
+    <div class="hint">Signing in unlocks the Agents Window, with your chats and history synced across devices. There's no API key to manage.</div>
   </div>
 
   <div id="in" class="hidden">
@@ -174,7 +179,7 @@ export class CeliadorWelcomeViewProvider implements vscode.WebviewViewProvider {
     const usageMsg = document.getElementById('usageMsg');
     const resetsEl = document.getElementById('resets');
     const send = (type) => vscode.postMessage({ type });
-    document.getElementById('signin').onclick = () => send('signIn');
+    ${SIGN_IN_SCRIPT}
     document.getElementById('open').onclick = () => send('openAgents');
     document.getElementById('chats').onclick = () => send('pastChats');
     document.getElementById('signout').onclick = (e) => { e.preventDefault(); send('signOut'); };

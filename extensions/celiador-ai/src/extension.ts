@@ -8,6 +8,7 @@ import { Auth } from './auth';
 import { registerCeliadorAuthProvider } from './authProvider';
 import { CeliadorChangesViewProvider } from './changesView';
 import { CeliadorWelcomeViewProvider } from './welcomeView';
+import { SignInPanel } from './signInForm';
 import { DaemonApi, type Me } from './api';
 import type { Health } from './contract';
 import { registerGitReview, registerTaskCommands } from './gitReview';
@@ -137,40 +138,15 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('celiador.signIn', async () => {
       if (!auth) {return;}
-      // Only the routes this server offers: a GitHub or magic-link entry that
-      // can't complete is a dead end for a first-time user.
-      const methods = await auth.signInMethods();
-      const pick = await vscode.window.showQuickPick(
-        [
-          { label: 'Sign in — email & password', id: 'password' },
-          { label: 'Create account — email & password', id: 'signup' },
-          ...(methods.magicLink ? [{ label: 'Magic link (email)', id: 'magic' }] : []),
-          ...(methods.github ? [{ label: 'GitHub', id: 'github' }] : []),
-        ],
-        { placeHolder: 'Sign in to Celiador' }
-      );
-      if (!pick) {return;}
-      try {
-        if (pick.id === 'github') { await auth.signInWithGitHub(); return; }
-        const email = (await vscode.window.showInputBox({ prompt: 'Email', ignoreFocusOut: true }))?.trim();
-        if (!email) {return;}
-        if (pick.id === 'magic') {
-          await auth.sendMagicLink(email);
-          void vscode.window.showInformationMessage('Magic link sent — open the link in your email to finish signing in.');
-          return;
-        }
-        const password = await vscode.window.showInputBox({ prompt: 'Password', password: true, ignoreFocusOut: true });
-        if (!password) {return;}
-        if (pick.id === 'signup') {
-          const active = await auth.signUp(email, password);
-          void vscode.window.showInformationMessage(active ? 'Account created and signed in.' : 'Account created — confirm via the email we sent, then sign in.');
-        } else {
-          await auth.signInWithPassword(email, password);
-          void vscode.window.showInformationMessage(`Signed in as ${email}.`);
-        }
-      } catch (err: any) {
-        void vscode.window.showErrorMessage(`Sign-in failed: ${err?.message ?? err}`);
+      const email = await auth.currentEmail();
+      if (email) {
+        const choice = await vscode.window.showInformationMessage(`You're already signed in to Celiador as ${email}.`, 'Open Account', 'Sign Out');
+        if (choice === 'Open Account') {void vscode.commands.executeCommand(`${CeliadorWelcomeViewProvider.viewId}.focus`);}
+        if (choice === 'Sign Out') {void vscode.commands.executeCommand('celiador.signOut');}
+        return;
       }
+      // One form (email + password, emailed code, GitHub when offered) in its own tab.
+      SignInPanel.show(auth);
     })
   );
 
@@ -311,8 +287,8 @@ export function activate(context: vscode.ExtensionContext): void {
     const email = await auth?.currentEmail();
     if (email) {
       authStatus.text = `$(account) ${email}`;
-      authStatus.tooltip = 'Celiador account — click to sign out';
-      authStatus.command = 'celiador.signOut';
+      authStatus.tooltip = 'Celiador account — click to open';
+      authStatus.command = `${CeliadorWelcomeViewProvider.viewId}.focus`;
     } else {
       authStatus.text = '$(account) Sign in';
       authStatus.tooltip = 'Sign in to Celiador';
