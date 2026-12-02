@@ -93,6 +93,23 @@ export class ClaudeMapperState {
 	}
 
 	/**
+	 * Celiador: text parts emitted from canonical `assistant` messages that had
+	 * no `stream_event` partials (see {@link mapAssistantCanonical}), counted
+	 * per SDK message id. The SDK can split one API message into several
+	 * canonical envelopes with the same id, so the count keeps their part ids
+	 * distinct.
+	 */
+	private _unstreamedTextParts: { readonly messageId: string; count: number } | undefined;
+
+	/** Celiador: the next part id for an unstreamed text block of `messageId`. */
+	nextUnstreamedTextPartId(turnId: string, messageId: string): string {
+		if (this._unstreamedTextParts?.messageId !== messageId) {
+			this._unstreamedTextParts = { messageId, count: 0 };
+		}
+		return `${turnId}#${messageId}#unstreamed-${this._unstreamedTextParts.count++}`;
+	}
+
+	/**
 	 * Open a tool block at the given content-block index. Seeds both
 	 * scopes; the per-message map gets drained on `content_block_stop`,
 	 * the cross-message maps survive until the matching `tool_result`.
@@ -337,6 +354,26 @@ function mapAssistantCanonical(
 	const completedSignals = message.aborted ? [] : [completedSignal];
 	if (parentToolUseId === null) {
 		const top: AgentSignal[] = [...completedSignals];
+		// Celiador: no `message_start` for this message means the SDK got it
+		// without streaming (it falls back to a non-streaming request when a
+		// stream fails), so no partial delivered its text. Emit the text here,
+		// or the reply stays blank (celiador-editor#141). A streamed message
+		// always had its `message_start`, so nothing is duplicated.
+		if (!message.aborted && state.getCurrentMessageId() !== message.message.id) {
+			for (const block of message.message.content) {
+				if (block.type === 'text' && block.text.length > 0) {
+					top.push({
+						kind: 'action',
+						resource: chat,
+						action: {
+							type: ActionType.ChatResponsePart,
+							turnId,
+							part: { kind: ResponsePartKind.Markdown, id: state.nextUnstreamedTextPartId(turnId, message.message.id), content: block.text },
+						},
+					});
+				}
+			}
+		}
 		for (const block of message.message.content) {
 			if (block.type !== 'tool_use' || !SUBAGENT_SPAWNING_TOOL_NAMES.has(block.name)) {
 				continue;

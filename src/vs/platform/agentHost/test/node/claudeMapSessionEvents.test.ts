@@ -790,7 +790,8 @@ suite('claudeMapSessionEvents — direct mapper tests', () => {
 	test('canonical assistant envelope drops tool_use blocks silently (partial stream owns ChatToolCallStart)', () => {
 		const log = new CapturingLogService();
 		const state = new ClaudeMapperState();
-
+		// Streamed: the partials (from this message_start on) delivered the blocks. (Celiador)
+		mapSDKMessageToAgentSignals(makeStreamEvent(SESSION_ID, makeMessageStart()), SESSION, TURN_ID, state, log, r());
 
 		const signals = mapSDKMessageToAgentSignals(
 			makeAssistantMessage(SESSION_ID, [
@@ -816,7 +817,8 @@ suite('claudeMapSessionEvents — direct mapper tests', () => {
 	test('canonical assistant envelope without tool_use emits nothing and does not warn', () => {
 		const log = new CapturingLogService();
 		const state = new ClaudeMapperState();
-
+		// Streamed: the partials (from this message_start on) delivered the text. (Celiador)
+		mapSDKMessageToAgentSignals(makeStreamEvent(SESSION_ID, makeMessageStart()), SESSION, TURN_ID, state, log, r());
 
 		const signals = mapSDKMessageToAgentSignals(
 			makeAssistantMessage(SESSION_ID, [{ type: 'text', text: 'final answer', citations: null }]),
@@ -834,6 +836,51 @@ suite('claudeMapSessionEvents — direct mapper tests', () => {
 			modelCallId: 'msg_test',
 		}]);
 		assert.deepStrictEqual(log.warns, []);
+	});
+
+	test('canonical assistant message that was not streamed emits its text (Celiador)', () => {
+		// The SDK falls back to a non-streaming request when a stream fails: no
+		// message_start, no partials, only the canonical envelope(s). One API
+		// message can arrive as several envelopes with the same id.
+		const log = new CapturingLogService();
+		const state = new ClaudeMapperState();
+		const resolver = r();
+		const first = mapSDKMessageToAgentSignals(
+			makeAssistantMessage(SESSION_ID, [{ type: 'text', text: 'pong', citations: null }, { type: 'text', text: '', citations: null }]),
+			SESSION, TURN_ID, state, log, resolver,
+		);
+		const second = mapSDKMessageToAgentSignals(
+			makeAssistantMessage(SESSION_ID, [{ type: 'text', text: 'and more', citations: null }]),
+			SESSION, TURN_ID, state, log, resolver,
+		);
+
+		const completed: AgentSignal = { kind: 'model_call_completed', resource: SESSION, turnId: TURN_ID, modelCallId: 'msg_test' };
+		const part = (id: string, content: string): AgentSignal => ({
+			kind: 'action',
+			resource: SESSION,
+			action: { type: ActionType.ChatResponsePart, turnId: TURN_ID, part: { kind: ResponsePartKind.Markdown, id, content } },
+		});
+		assert.deepStrictEqual([...first, ...second], [
+			completed,
+			part(`${TURN_ID}#msg_test#unstreamed-0`, 'pong'),
+			completed,
+			part(`${TURN_ID}#msg_test#unstreamed-1`, 'and more'),
+		]);
+		assert.deepStrictEqual(log.warns, []);
+	});
+
+	test('canonical assistant message after an earlier streamed message still emits its text (Celiador)', () => {
+		const log = new NullLogService();
+		const state = new ClaudeMapperState();
+		const resolver = r();
+		mapSDKMessageToAgentSignals(makeStreamEvent(SESSION_ID, makeMessageStart('msg_earlier')), SESSION, TURN_ID, state, log, resolver);
+
+		const signals = mapSDKMessageToAgentSignals(
+			makeAssistantMessage(SESSION_ID, [{ type: 'text', text: 'pong', citations: null }]),
+			SESSION, TURN_ID, state, log, resolver,
+		);
+
+		assert.deepStrictEqual(signals.map(s => s.kind === 'action' ? s.action.type : s.kind), ['model_call_completed', ActionType.ChatResponsePart]);
 	});
 
 	test('result success emits ChatUsage (with model); ChatTurnComplete now lives on the pipeline, not the mapper', () => {
