@@ -27,6 +27,8 @@ import { ITelemetryAppender } from '../common/telemetryUtils.js';
  * the machine (the scheme TelemetryDeck's own SDKs use), so the server never
  * holds a reversible identifier. Signals are batched and sent best-effort
  * through the request service (proxy aware); failures are logged and dropped.
+ * An error that keeps repeating is counted, not sent each time: see
+ * {@link UnhandledErrorLimiter}.
  */
 
 /** TelemetryDeck's v2 ingest body: one element per signal. */
@@ -71,9 +73,14 @@ const CLIENT_NAME = 'celiador-editor';
 const OWN_EVENT_PREFIX = 'celiador/';
 const COMMON_PROPERTY_PREFIX = 'common.';
 
-/** Events outside the `celiador/*` namespace that are forwarded, with the payload keys allowed through. */
+const UNHANDLED_ERROR = 'UnhandledError';
+
+/**
+ * Events outside the `celiador/*` namespace that are forwarded, with the payload keys allowed through.
+ * Not `count`: TelemetryDeck uses that name for its own tally and ours would be lost.
+ */
 const ALLOWLIST: ReadonlyMap<string, readonly string[]> = new Map([
-	['UnhandledError', ['uncaught_error_name', 'count']],
+	[UNHANDLED_ERROR, ['uncaught_error_name', 'occurrences']],
 ]);
 
 /** VS Code common properties → TelemetryDeck's standard payload keys (everything else under `common.` is dropped). */
@@ -165,6 +172,68 @@ export function buildTelemetryDeckSignal(eventName: string, data: Record<string,
 	};
 }
 
+/** The type of an error from the start of its stack ("TypeError"), never any of its message. */
+export function errorNameFromStack(callstack: string): string | undefined {
+	return /^(?:Uncaught )?([\w$]{0,60}(?:Error|Exception))(?=[:\s]|$)/.exec(callstack)?.[1];
+}
+
+/**
+ * Keeps an error that repeats from flooding TelemetryDeck. One window left open
+ * with an error on a timer once sent a signal every 8 seconds for a week.
+ *
+ * The first occurrence goes out at once. Repeats are added up and go out as one
+ * signal when a day has passed. All errors together are capped as well, for those
+ * that look new every time.
+ */
+export class UnhandledErrorLimiter {
+
+	static readonly WINDOW_MS = 24 * 60 * 60 * 1000;
+	static readonly MAX_PER_WINDOW = 25;
+	private static readonly MAX_REMEMBERED = 200;
+
+	private readonly _errors = new Map<string, { sentAt: number; held: number }>();
+	private _windowStart = 0;
+	private _sentInWindow = 0;
+
+	/** How many occurrences to report now, or undefined to send nothing. */
+	take(callstack: string, occurrences: number, now: number): number | undefined {
+		const key = UnhandledErrorLimiter._key(callstack);
+		const known = this._errors.get(key);
+		const total = (known?.held ?? 0) + occurrences;
+		const isDue = !known || now - known.sentAt >= UnhandledErrorLimiter.WINDOW_MS;
+		if (isDue && this._hasRoom(now)) {
+			this._sentInWindow++;
+			this._remember(key, { sentAt: now, held: 0 });
+			return total;
+		}
+		// Not sent for lack of room: due again as soon as there is some.
+		this._remember(key, { sentAt: known?.sentAt ?? now - UnhandledErrorLimiter.WINDOW_MS, held: total });
+		return undefined;
+	}
+
+	private _hasRoom(now: number): boolean {
+		if (now - this._windowStart >= UnhandledErrorLimiter.WINDOW_MS) {
+			this._windowStart = now;
+			this._sentInWindow = 0;
+		}
+		return this._sentInWindow < UnhandledErrorLimiter.MAX_PER_WINDOW;
+	}
+
+	private _remember(key: string, error: { sentAt: number; held: number }): void {
+		this._errors.delete(key); // to the end: the first one is the longest unseen
+		this._errors.set(key, error);
+		if (this._errors.size > UnhandledErrorLimiter.MAX_REMEMBERED) {
+			this._errors.delete(this._errors.keys().next().value!);
+		}
+	}
+
+	/** Where it was thrown. The message is left out, as it may hold something that changes. */
+	private static _key(callstack: string): string {
+		const frames = callstack.split('\n').map(line => line.trim()).filter(line => line.startsWith('at '));
+		return createHash('sha256').update(frames.length ? `${errorNameFromStack(callstack)}\n${frames.join('\n')}` : callstack).digest('hex');
+	}
+}
+
 export class TelemetryDeckAppender extends Disposable implements ITelemetryAppender {
 
 	/** How long signals wait for company before a batch goes out. */
@@ -177,6 +246,7 @@ export class TelemetryDeckAppender extends Disposable implements ITelemetryAppen
 	private readonly _sessionId = randomUUID();
 	private readonly _target: string;
 	private readonly _flushScheduler: RunOnceScheduler;
+	private readonly _errorLimiter = new UnhandledErrorLimiter();
 	private _queue: ITelemetryDeckSignal[] = [];
 	private _sending: Promise<void> = Promise.resolve();
 
@@ -192,7 +262,16 @@ export class TelemetryDeckAppender extends Disposable implements ITelemetryAppen
 	}
 
 	log(eventName: string, data?: unknown): void {
-		const signal = buildTelemetryDeckSignal(eventName, isObject(data) ? data as Record<string, unknown> : undefined, {
+		let properties = isObject(data) ? data as Record<string, unknown> : undefined;
+		if (eventName === UNHANDLED_ERROR) {
+			const callstack = asPrimitiveString(properties?.callstack) ?? '';
+			const occurrences = this._errorLimiter.take(callstack, Number(asPrimitiveString(properties?.count)) || 1, Date.now());
+			if (occurrences === undefined) {
+				return;
+			}
+			properties = { uncaught_error_name: errorNameFromStack(callstack), ...properties, occurrences };
+		}
+		const signal = buildTelemetryDeckSignal(eventName, properties, {
 			appId: this._options.appId,
 			clientUser: this._clientUser,
 			sessionId: this._sessionId,
