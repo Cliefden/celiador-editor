@@ -3074,7 +3074,11 @@ export class AgentHostDatabase implements IAgentHostDatabase {
 					await exec(database, 'COMMIT');
 					return { status: 'applied', catalogRevision: updated.revision };
 				} else if (mutation) {
-					const updated = await this._updateChatV2(database, mutation.chat, mutation.expected, mutation.patch, session, validate);
+					// The mutation was prepared for the chat this conversion inserts (revision 0); a revived one starts higher.
+					const inserted = result.status === 'applied' && mutation.expected.ownershipRevision === 0
+						? await get(database, 'SELECT ownership_revision FROM chats_v2 WHERE chat_uri = ?', [mutation.chat]) : undefined;
+					const expectedChat = inserted ? { ...mutation.expected, ownershipRevision: inserted.ownership_revision as number } : mutation.expected;
+					const updated = await this._updateChatV2(database, mutation.chat, expectedChat, mutation.patch, session, validate);
 					if (updated.status !== 'applied') {
 						await exec(database, 'ROLLBACK');
 						return updated;
@@ -3858,12 +3862,23 @@ export class AgentHostDatabase implements IAgentHostDatabase {
 	}
 
 	private async _insertChatV2Catalog(database: Database, session: string, candidate: IAgentHostDatabaseChatV2NormalizationCandidate, revision: number, expected?: IAgentHostDatabaseChatV2NormalizationExpectation, validate?: () => boolean): Promise<void> {
+		let revivedDefaultRevision: number | undefined;
 		for (const chat of [candidate.defaultChat, ...candidate.peers, ...candidate.privateDescendants]) {
-			if (await get(database, 'SELECT 1 FROM chats_v2 WHERE chat_uri = ?', [chat.chat])) {
+			const registered = await get(database, 'SELECT owner_session_uri, tombstoned, ownership_revision FROM chats_v2 WHERE chat_uri = ?', [chat.chat]);
+			if (!registered) {
+				continue;
+			}
+			// Only removing its session tombstones a default chat, so a session registered again (a pruned external session
+			// discovered again, say) takes its own back. A tombstoned peer may have been deleted by itself, and stays deleted.
+			if (chat !== candidate.defaultChat || registered.tombstoned !== 1 || registered.owner_session_uri !== session) {
 				throw new Error(`Chat identity is already registered: ${chat.chat}`);
 			}
+			revivedDefaultRevision = this._nextRevision(registered.ownership_revision as number);
 		}
 		this._validateWriteBoundary(validate);
+		if (revivedDefaultRevision !== undefined) {
+			await run(database, 'DELETE FROM chats_v2 WHERE chat_uri = ? AND owner_session_uri = ? AND tombstoned = 1', [candidate.defaultChat.chat, session]);
+		}
 		await run(database, `INSERT INTO session_chat_catalogs (session_uri, revision, projected_revision, authority_version, default_chat_uri,
 			session_generation, normalization_source_revision, normalization_payload_hash) VALUES (?, ?, ?, 2, ?, ?, ?, ?)
 			ON CONFLICT(session_uri) DO UPDATE SET revision = excluded.revision, projected_revision = excluded.projected_revision, authority_version = 2,
@@ -3872,7 +3887,8 @@ export class AgentHostDatabase implements IAgentHostDatabase {
 			[session, revision, revision, candidate.defaultChat.chat, expected?.sessionGeneration ?? null, expected?.sourceRevision ?? null, expected?.payloadHash ?? null]);
 		this._validateWriteBoundary(validate);
 		for (const chat of [candidate.defaultChat, ...candidate.peers, ...candidate.privateDescendants]) {
-			await this._insertChatV2(database, session, chat);
+			// A revived chat continues its revisions, so a write prepared before the removal still conflicts.
+			await this._insertChatV2(database, session, chat, chat === candidate.defaultChat ? revivedDefaultRevision : undefined);
 			this._validateWriteBoundary(validate);
 		}
 		for (const deleted of candidate.deletedChats ?? []) {
@@ -3891,17 +3907,17 @@ export class AgentHostDatabase implements IAgentHostDatabase {
 		this._validateWriteBoundary(validate);
 	}
 
-	private async _insertChatV2(database: Database, session: string, chat: IAgentHostDatabaseChatV2NormalizationChat): Promise<void> {
+	private async _insertChatV2(database: Database, session: string, chat: IAgentHostDatabaseChatV2NormalizationChat, ownershipRevision = 0): Promise<void> {
 		const metadata = encodeChatV2Metadata(chat.metadata ?? {});
 		// A chat is created in the session it is inserted into.
 		await run(database, `INSERT INTO chats_v2 (chat_uri, owner_session_uri, origin_session_uri, chat_order, storage_resource,
-			parent_chat, provider_data, origin, is_read, archived, inherited_turn_id, working_directories, metadata, metadata_hash)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+			parent_chat, provider_data, origin, is_read, archived, inherited_turn_id, working_directories, metadata, metadata_hash, ownership_revision)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
 			chat.chat, session, session, chat.order ?? null, chat.storageResource ?? null, chat.parentChat ?? null,
 			chat.providerData ?? null, chat.origin ?? null, chat.isRead === undefined ? null : chat.isRead ? 1 : 0,
 			chat.archived ? 1 : 0, chat.inheritedTurnId ?? null,
 			chat.workingDirectories === undefined ? null : JSON.stringify(chat.workingDirectories),
-			metadata, hashChatV2Metadata(metadata),
+			metadata, hashChatV2Metadata(metadata), ownershipRevision,
 		]);
 	}
 
