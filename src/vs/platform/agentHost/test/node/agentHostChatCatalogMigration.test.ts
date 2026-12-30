@@ -21,7 +21,12 @@ suite('AgentHostChatCatalogMigration', () => {
 
 	async function createDatabase(chats: AgentHostCatalogData['chats']): Promise<AgentHostDatabase> {
 		const database = store.add(new AgentHostDatabase(':memory:'));
-		await database.registerRuntimeSession(session.toString(), { provider: 'copilot', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await registerSession(database, chats, 'explicit');
+		return database;
+	}
+
+	async function registerSession(database: AgentHostDatabase, chats: AgentHostCatalogData['chats'], source: 'explicit' | 'discovery'): Promise<void> {
+		await database.registerRuntimeSession(session.toString(), { provider: 'copilot', startTime: 1, source }, { checkTombstone: source === 'discovery' });
 		const encoded = encodeAgentHostCatalogPayload({
 			modifiedTime: 1,
 			isRead: false,
@@ -41,7 +46,6 @@ suite('AgentHostChatCatalogMigration', () => {
 			payload: encoded.value.payload,
 			verified: true,
 		}, undefined);
-		return database;
 	}
 
 	test('migrates default-only persisted sessions with lazy provider detail and first mutation atomically', async () => {
@@ -74,6 +78,73 @@ suite('AgentHostChatCatalogMigration', () => {
 			detail: { providerData: 'opaque-continuation' },
 			secondMigration: { status: 'alreadyNormalized' },
 		});
+	});
+
+	for (const removal of ['unregister', 'exclude', 'tombstone'] as const) {
+		test(`converts a session registered again after its removal (${removal}) tombstoned its default chat`, async () => {
+			const chats: AgentHostCatalogData['chats'] = [{ uri: defaultChat, kind: 'default', order: 0, summary: 'Before' }];
+			const database = await createDatabase(chats);
+			const service = createNullSessionDataService();
+			const first = await migrateChatCatalogV2(database, service, session);
+			if (removal === 'unregister') {
+				await database.unregisterRuntimeSession(session.toString());
+			} else if (removal === 'exclude') {
+				await database.excludeSessionV2({ provider: 'copilot', session: session.toString(), reason: 'staleExternal', fingerprint: '1' }, {
+					identity: await database.getSessionV2Registration(session.toString()), catalog: await database.getSessionV2(session.toString()),
+				});
+			} else {
+				await database.tombstoneAndUnregisterSession(session.toString());
+			}
+			const removed = (await database.findCentralChatOwners([defaultChat])).get(defaultChat);
+			await registerSession(database, [{ ...chats[0], summary: 'After' }], removal === 'tombstone' ? 'explicit' : 'discovery');
+			// The first metadata write converts the catalog too, and addresses the chat at its first revision.
+			const revived = await migrateChatCatalogV2(database, service, session, { chat: defaultChat, expected: { ownershipRevision: 0, metadataRevision: 0 }, patch: { isRead: true } });
+			const [snapshot] = await database.readCatalogSnapshot([session.toString()]);
+			assert.deepStrictEqual({
+				first: first.status, removed, revived: revived.status, authority: snapshot.authorityVersion,
+				chats: snapshot.chats.map(chat => ({ chat: chat.chat, summary: chat.metadata?.summary, isRead: chat.isRead })),
+				owner: (await database.findCentralChatOwners([defaultChat])).get(defaultChat),
+				// A writer that still holds the removed chat's revision must not reach the new one.
+				stale: await database.updateChatV2Metadata(defaultChat, { ownershipRevision: 0, metadataRevision: 0 }, { isRead: false }),
+				again: await migrateChatCatalogV2(database, service, session),
+			}, {
+				first: 'applied', removed: { ownerSession: session.toString(), source: 'normalized', deleted: true }, revived: 'applied', authority: 2,
+				chats: [{ chat: defaultChat, summary: 'After', isRead: true }],
+				owner: { ownerSession: session.toString(), source: 'normalized', deleted: false },
+				stale: { status: 'conflict' },
+				again: { status: 'alreadyNormalized' },
+			});
+		});
+	}
+
+	for (const removed of [false, true]) {
+		test(`never takes a default chat recorded under another session (${removed ? 'removed' : 'live'})`, async () => {
+			const database = await createDatabase([{ uri: defaultChat, kind: 'default', order: 0, summary: 'Default' }]);
+			const other = 'agent-session://copilot/other';
+			await database.registerRuntimeSession(other, { provider: 'copilot', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerChatCatalogV2(other, { defaultChat: { chat: defaultChat, order: 0, storageResource: other }, peers: [], privateDescendants: [] });
+			if (removed) {
+				await database.unregisterRuntimeSession(other);
+			}
+			await assert.rejects(migrateChatCatalogV2(database, createNullSessionDataService(), session), /already registered/);
+			assert.deepStrictEqual((await database.findCentralChatOwners([defaultChat])).get(defaultChat), { ownerSession: other, source: 'normalized', deleted: removed });
+		});
+	}
+
+	test('does not bring back a tombstoned peer of a session registered again', async () => {
+		const peer = buildChatUri(session, 'peer');
+		const chats: AgentHostCatalogData['chats'] = [
+			{ uri: defaultChat, kind: 'default', order: 0, summary: 'Default' },
+			{ uri: peer, kind: 'peer', order: 1, summary: 'Peer' },
+		];
+		const database = await createDatabase(chats);
+		const service = createNullSessionDataService();
+		await migrateChatCatalogV2(database, service, session);
+		await database.unregisterRuntimeSession(session.toString());
+		await registerSession(database, chats, 'discovery');
+		await assert.rejects(migrateChatCatalogV2(database, service, session), /already registered/);
+		const owners = await database.findCentralChatOwners([defaultChat, peer]);
+		assert.deepStrictEqual([owners.get(defaultChat)?.deleted, owners.get(peer)?.deleted], [true, true]);
 	});
 
 	test('defers normalization until default backing provenance is in the verified projection', async () => {
